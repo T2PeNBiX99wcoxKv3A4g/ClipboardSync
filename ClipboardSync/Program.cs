@@ -2,17 +2,14 @@ using System.Diagnostics.CodeAnalysis;
 using ClipboardSync.Messaging;
 using ClipboardSync.Security;
 using ClipboardSync.Services;
+using Photino.NET;
 using PhotinoNetUtils;
-using PhotinoNetUtils.Interop;
 using PhotinoNetUtils.Localization;
 using PhotinoNetUtils.Messaging;
 using PhotinoNetUtils.Platform;
 using PhotinoNetUtils.Services;
 using PhotinoNetUtils.Updates;
 using Serilog;
-#if !DEBUG
-using PhotinoNetUtils.Hosting;
-#endif
 
 namespace ClipboardSync;
 
@@ -77,18 +74,16 @@ internal static class Program
                 return;
             }
 
-            // One local server for both builds: it serves the built interface in a release build and,
-            // in a debug build, the image route while the interface comes from Vite.
+            // One local server for the debug build only: Vite serves the page and forwards the data
+            // routes to it. A release build has none — the app's own scheme carries the page, every
+            // call and every data route, so there is no address, port or token in the URL.
+#if DEBUG
             using var server = AppServer.Start();
-
-#if !DEBUG
-            // The page is loaded from the app's own scheme: .NET answers every asset, every call and
-            // every data route behind it, so there is no address, port or token in the URL.
-            var appUrl = $"{WindowManager.AppScheme}://app/index.html?v={AppBuild.Token}";
-#else
             // A Debug build always talks to the Vite dev server, which is where hot reload lives. The
             // build token keeps a web view from showing a cached document after a rebuild.
             var appUrl = $"{Constants.DevServerUrl}/index.html?v={AppBuild.Token}";
+#else
+            var appUrl = $"{WindowManager.AppScheme}://app/index.html?v={AppBuild.Token}";
 #endif
 
             Log.Information("Serving React app at {AppUrl}", appUrl);
@@ -116,24 +111,11 @@ internal static class Program
             manager.AppUrl = appUrl;
             manager.IconPath = AppIcon.EnsureExtracted(typeof(Program).Assembly, Constants.Name);
 
-#if !DEBUG
-            // One origin for the page, its assets, its calls and its data.
-            manager.Scheme = SchemeServer.Create(Constants.DataDirectory, typeof(Program).Assembly)
-                .ForwardData(server);
-#endif
-
-            // Without a tray the window is the only way back in, so it always shows there.
-            var hasTray = OperatingSystem.IsWindows() ||
-                          OperatingSystem.IsLinux() && LinuxDiagnostics.AppIndicatorLibrary is not null;
-            manager.ShowMainWindowOnStartup = !SettingsService.Instance.Current.StartHidden || !hasTray;
-
-            // Touching these starts the clipboard watcher, peer listener and discovery. They queue
-            // their first events until the interface reports in.
-            _ = PairingService.Instance;
-            ClipboardStore.Instance.InitializeAsync().GetAwaiter().GetResult();
-            _ = SyncService.Instance;
-
-            using var tray = CreateTray(manager.IconPath);
+            // The tray is the way back into a window that starts hidden. The native layer accepts
+            // the request before the window exists and reports whether it was really created, so a
+            // missing tray always leaves the window reachable.
+            manager.CloseToTray = StartTray();
+            manager.ShowMainWindowOnStartup = !SettingsService.Instance.Current.StartHidden || !manager.CloseToTray;
 
             manager.MainWindowCreated +=
                 [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
@@ -141,10 +123,14 @@ internal static class Program
                     singleInstance.StartServer(_ => manager.ShowMainWindow());
 
             manager.CreateMainWindow();
-            StartTray(tray);
+
+            // Watching the clipboard, listening for peers and reading the history start beside the
+            // web view instead of in front of it; the data plane waits for the store to be ready.
+            _ = StartServicesAsync();
 
             using var termination = TerminationSignals.Handle(manager.Exit);
             manager.Run();
+            PhotinoTray.Hide();
 
             Log.Information("Exiting");
         }
@@ -162,32 +148,66 @@ internal static class Program
     }
 
     /// <summary>
-    ///     Starts the tray icon and records whether it exists, so closing the window only hides it
-    ///     when there is really something to restore it from.
+    ///     Shows the native tray icon and reports whether it exists, so closing the window only hides
+    ///     it when there is really something to restore it from.
     /// </summary>
-    private static void StartTray(ITrayIcon tray)
+    private static bool StartTray()
     {
         var manager = WindowManager.Instance;
-        TrayIconFactory.StartWhenReady(tray, manager.RunOnMainWindow, started => manager.CloseToTray = started);
+
+        var visible = PhotinoTray.Show(
+            Constants.WindowTitle,
+            manager.IconPath,
+            [
+                new PhotinoTrayMenuItem
+                {
+                    Id = "open",
+                    Label = Localization.Get("tray.open"),
+                    Clicked = () => manager.ShowMainWindow()
+                },
+                new PhotinoTrayMenuItem
+                {
+                    Id = "reload",
+                    Label = Localization.Get("tray.reload"),
+                    Clicked = manager.ReloadWebView
+                },
+                new PhotinoTrayMenuItem
+                {
+                    Id = "settings",
+                    Label = Localization.Get("tray.settings"),
+                    Clicked = () => manager.ShowMainWindow("settings")
+                },
+                new PhotinoTrayMenuItem
+                {
+                    Id = "exit",
+                    Label = Localization.Get("tray.exit"),
+                    SeparatorBefore = true,
+                    Clicked = manager.Exit
+                }
+            ],
+            () => manager.ShowMainWindow());
+
+        Log.Information("Tray icon created: {Visible}", visible);
+        return visible;
     }
 
-    /// <summary>The platform's tray icon, or a no-op stand-in when there is none.</summary>
-    private static ITrayIcon CreateTray(string? iconPath)
+    /// <summary>
+    ///     Starts the clipboard watcher, the peer listener and discovery once the store can answer.
+    ///     They queue their first events until the interface reports in, so nothing is lost by
+    ///     running them beside the window's own startup.
+    /// </summary>
+    private static async Task StartServicesAsync()
     {
-        var manager = WindowManager.Instance;
-        var appId = OperatingSystem.IsLinux() ? "clipboardsync" : Constants.Name;
+        try
+        {
+            await ClipboardStore.Instance.InitializeAsync();
 
-        return TrayIconFactory.CreateStandard(
-            appId,
-            Constants.WindowTitle,
-            iconPath,
-            Localization.Get("tray.open"),
-            Localization.Get("tray.settings"),
-            Localization.Get("tray.exit"),
-            () => manager.ShowMainWindow(),
-            () => manager.ShowMainWindow("settings"),
-            manager.Exit,
-            manager.ReloadWebView,
-            Localization.Get("tray.reload"));
+            _ = PairingService.Instance;
+            _ = SyncService.Instance;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Could not start the clipboard services");
+        }
     }
 }

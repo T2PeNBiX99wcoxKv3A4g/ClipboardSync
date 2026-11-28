@@ -51,6 +51,10 @@ internal partial class ClipboardStore
 
     private readonly string _connectionString;
     private readonly ConcurrentDictionary<string, long> _progress = new(StringComparer.Ordinal);
+
+    /// <summary>Completes once the schema exists; the data plane waits for it before it reads.</summary>
+    private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     private readonly SemaphoreSlim _writeGate = new(1, 1);
 
     private ClipboardStore()
@@ -67,29 +71,52 @@ internal partial class ClipboardStore
     /// <summary>Items at or before this time were cleared and must not come back.</summary>
     public long ClearAt { get; private set; }
 
+    /// <summary>Completes once the store can answer, whether or not the setup itself succeeded.</summary>
+    public Task Ready => _ready.Task;
+
     /// <summary>
     ///     Creates the schema, imports an older history.json once, and removes interrupted incoming
-    ///     items. The entry point waits for this because the rest of the app expects a ready store.
+    ///     items. It runs beside the window starting up; a reader that arrives early waits on
+    ///     <see cref="Ready" /> instead of the launch waiting for the whole cleanup.
     /// </summary>
     public async Task InitializeAsync()
     {
         await using var connection = await OpenAsync();
 
-        await using (var pragma = connection.CreateCommand())
+        // The schema is what a reader needs; the cleanup below can take longer on a big history, so
+        // it runs after Ready instead of holding the first query behind it.
+        try
         {
-            pragma.CommandText = "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;";
-            await pragma.ExecuteNonQueryAsync();
+            await using (var pragma = connection.CreateCommand())
+            {
+                pragma.CommandText = "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;";
+                await pragma.ExecuteNonQueryAsync();
+            }
+
+            await using (var schema = connection.CreateCommand())
+            {
+                schema.CommandText = CreateSchema;
+                await schema.ExecuteNonQueryAsync();
+            }
+
+            await MigrateLegacyAsync(connection);
+            ClearAt = await ReadClearAtAsync(connection);
+        }
+        finally
+        {
+            _ready.TrySetResult();
         }
 
-        await using (var schema = connection.CreateCommand())
+        // A cleanup that fails leaves files behind but the store itself usable, so it must not stop
+        // the services from starting.
+        try
         {
-            schema.CommandText = CreateSchema;
-            await schema.ExecuteNonQueryAsync();
+            await CleanupAsync(connection);
         }
-
-        await MigrateLegacyAsync(connection);
-        ClearAt = await ReadClearAtAsync(connection);
-        await CleanupAsync(connection);
+        catch (Exception ex)
+        {
+            Constants.Logger.Warning(ex, "Failed to clean up the clipboard store");
+        }
     }
 
     /// <summary>Newest first. No write gate: SQLite readers see the last committed snapshot.</summary>

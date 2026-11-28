@@ -7,7 +7,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-        <!-- Generate embedded file manifest when using the shared static file server -->
+        <!-- Generate the embedded file manifest the scheme host reads the built interface from. -->
         <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
         <RootNamespace>ClipboardSync</RootNamespace>
         <Version>0.15.8</Version>
@@ -21,32 +21,44 @@
         <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
         <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
         <PublishTrimmed>true</PublishTrimmed>
+        <!-- Ahead-of-time compiled code: the JIT was part of the time between the process starting
+             and the window appearing. It has to stay in the Release group, which is what the
+             release workflow packs. -->
         <PublishReadyToRun>true</PublishReadyToRun>
         <TrimMode>partial</TrimMode>
         <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
     </PropertyGroup>
 
     <ItemGroup>
+        <!-- A release build answers the interface through the app's own scheme and has no HTTP
+             server, so the ASP.NET shared framework is only a debug-build dependency. Leaving it
+             out of the publish keeps Kestrel and its dependencies out of the app entirely. -->
+        <FrameworkReference Include="Microsoft.AspNetCore.App" Condition="'$(Configuration)' == 'Debug'"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- Images and data blocks are short-lived; the GC gives their pages back sooner. -->
+        <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5"/>
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
         <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" />
         <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" Version="11.0.0" />
         <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
-        <!-- Photino.NET comes from Libs, the build the app is developed against: the packaged one does
-             not have the resource handler this app serves its page with. -->
+        <!-- Photino.NET comes from Libs, the fork the app is developed against: it has the tray,
+             notifications, the window commands and the scheme resource handler this app uses. The
+             nuget.org package of the same name is a different build and is not a substitute. -->
         <Reference Include="Photino.NET">
             <HintPath>Libs\Photino.NET.dll</HintPath>
         </Reference>
         <PackageReference Include="System.Drawing.Common" Version="11.0.0" />
-        <!-- PhotinoNETUtils is referenced as a DLL, so its own dependencies have to be listed here too. -->
-        <PackageReference Include="securifybv.ShellLink" Version="0.1.0" />
+        <!-- PhotinoNETUtils is referenced as a DLL, so its own dependencies have to be listed here.
+             Its shell links go through Photino.NET's native shortcut API, which needs no package. -->
         <PackageReference Include="Serilog" Version="4.4.0" />
         <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
         <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
         <PackageReference Include="Tomlyn" Version="2.11.1" />
-    </ItemGroup>
-
-    <ItemGroup>
-        <FrameworkReference Include="Microsoft.AspNetCore.App" />
     </ItemGroup>
 
     <ItemGroup>

@@ -1,6 +1,6 @@
+using ClipboardSync.Hosting;
 using ClipboardSync.Messaging;
 using Photino.NET;
-using PhotinoNetUtils.Hosting;
 using PhotinoNetUtils.Interop;
 using PhotinoNetUtils.Messaging;
 using PhotinoNetUtils.Platform;
@@ -49,28 +49,6 @@ internal partial class WindowManager
     /// <summary>The scheme the page is served from, for example <c>clipboardsync</c>.</summary>
     public const string AppScheme = "clipboardsync";
 
-    /// <summary>
-    ///     Serves the interface and the page's calls over <see cref="AppScheme" />. Set before the
-    ///     window is created; a debug build leaves it null and loads the interface from Vite.
-    /// </summary>
-    public SchemeServer? Scheme { get; set; }
-
-    /// <summary>Answers the page's requests; every window that loads the scheme needs this.</summary>
-    private PhotinoResourceResponse? HandleResource(object sender, ulong requestId, string method, string url,
-                                                    string headers, ReadOnlyMemory<byte> body)
-    {
-        // A null answer means "reply later", so it must not be turned into a 404 here.
-        if (Scheme is { } scheme)
-            return scheme.Handle(sender, requestId, method, url, headers, body);
-
-        return new PhotinoResourceResponse
-        {
-            StatusCode = 404,
-            Headers = "Content-Type: text/plain",
-            Body = new MemoryStream("Not found"u8.ToArray())
-        };
-    }
-
     /// <summary>Whether the window is shown at startup instead of hiding to the tray.</summary>
     public bool ShowMainWindowOnStartup { get; set; } = true;
 
@@ -104,8 +82,6 @@ internal partial class WindowManager
             .SetContextMenuEnabled(false)
             .RegisterWebMessageReceivedHandler((sender, message) =>
                 _ = NativeBridge.HandleMessageAsync(sender as PhotinoWindow, message))
-            // Everything the page asks for arrives through the app's own scheme.
-            .RegisterResourceHandler(AppScheme, HandleResource)
             .RegisterWindowClosingHandler((_, _) =>
             {
                 // Stay resident: closing the window hides it instead of shutting down.
@@ -119,6 +95,12 @@ internal partial class WindowManager
                 HideMainWindow();
                 return true;
             });
+
+#if !DEBUG
+        // Everything the page asks for — assets, calls and data — arrives through the app's scheme,
+        // and this host answers it without an HTTP server. A debug build is served by Vite instead.
+        window.RegisterResourceHandler(AppScheme, SchemeHost.Create().Handle);
+#endif
 
         if (IconPath is { Length: > 0 } icon)
             window.SetIconFile(icon);
@@ -138,8 +120,8 @@ internal partial class WindowManager
             }
             else if (OperatingSystem.IsLinux())
             {
-                LinuxWindow.UseClientSideFrame(window.Title);
-                DrawsWindowCorners = LinuxWindow.EnableTransparency(window.Title);
+                LinuxWindow.UseClientSideFrame(window.WindowHandle);
+                DrawsWindowCorners = LinuxWindow.EnableTransparency(window.WindowHandle);
             }
 
             // Hiding a window while its web view is still starting leaves it blank, so it stays
@@ -176,6 +158,9 @@ internal partial class WindowManager
     {
         Log.Information("Hiding the main window");
         RunOnMainWindow(() => Hide(_mainWindow!));
+
+        // A hidden window has nothing to draw, so it is a good moment to hand the heap back.
+        AppMemory.TrimIfBloated();
     }
 
     /// <summary>Runs an action on the UI thread, once the message loop is running.</summary>
@@ -255,29 +240,17 @@ internal partial class WindowManager
 
             case "window.drag":
                 RunOnMainWindow(() =>
-                {
-                    if (_mainWindow is not { } window)
-                        return;
-
-                    if (OperatingSystem.IsWindows())
-                        WindowDrag.Begin(window.WindowHandle);
-                    else if (OperatingSystem.IsLinux())
-                        LinuxWindow.BeginDrag(window.Title);
-                });
+                    Try.Run(() => _mainWindow?.StartDragging())
+                        .OnFailure(ex => Log.Warning(ex, "Could not start a drag")));
                 break;
 
             case "window.resize":
                 RunOnMainWindow(() =>
                 {
-                    if (_mainWindow is not { } window)
-                        return;
-
                     var direction = context.Payload<WindowResizeRequest>()?.Direction ?? "";
 
-                    if (OperatingSystem.IsWindows())
-                        WindowResize.Begin(window.WindowHandle, direction);
-                    else if (OperatingSystem.IsLinux())
-                        LinuxWindow.BeginResize(window.Title, direction);
+                    Try.Run(() => _mainWindow?.StartResizing(direction))
+                        .OnFailure(ex => Log.Warning(ex, "Could not start a resize for {Direction}", direction));
                 });
                 break;
         }
@@ -292,12 +265,6 @@ internal partial class WindowManager
     {
         if (_mainWindow is not { } window)
             return;
-
-        if (OperatingSystem.IsLinux())
-        {
-            NotifyWindowState(LinuxWindow.ToggleMaximize(window.Title));
-            return;
-        }
 
         var maximized = !window.Maximized;
         window.SetMaximized(maximized);
@@ -329,7 +296,8 @@ internal partial class WindowManager
 
         if (OperatingSystem.IsLinux())
         {
-            if (LinuxGtk.Present(window.Title))
+            // The native layer hands over the GTK toplevel itself, so no window is looked up by title.
+            if (LinuxGtk.Present(window.WindowHandle))
                 return;
 
             window.SetMinimized(false);
@@ -348,7 +316,7 @@ internal partial class WindowManager
         }
 
         // Minimising leaves the window in the taskbar; hiding it outright does not.
-        if (OperatingSystem.IsLinux() && !LinuxGtk.Hide(window.Title))
+        if (OperatingSystem.IsLinux() && !LinuxGtk.Hide(window.WindowHandle))
             window.SetMinimized(true);
     }
 
