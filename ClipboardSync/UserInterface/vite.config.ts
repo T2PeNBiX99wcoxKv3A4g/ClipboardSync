@@ -9,6 +9,11 @@ export default defineConfig({
         host: "127.0.0.1",
         port: 3300,
         strictPort: true,
+        // A debug window asks this server for its pictures, and the server forwards them to the local
+        // data server the app started on port 3301: one origin in both builds.
+        proxy: {
+            "/data": "http://127.0.0.1:3301",
+        },
     },
     build: {
         outDir: "build",

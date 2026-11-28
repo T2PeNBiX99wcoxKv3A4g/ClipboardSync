@@ -18,6 +18,9 @@ public static class Constants
     public const string Name = "ClipboardSync";
     public const string WindowTitle = Name;
 
+    /// <summary>The Vite dev server a Debug build loads the interface from.</summary>
+    public const string DevServerUrl = "http://127.0.0.1:3300";
+
     /// <summary>
     ///     The shared "Core" logger. Resolved from the configured <see cref="Log.Logger" /> on every
     ///     access, so it must not be captured before <see cref="Logging.Initialize" /> has run.

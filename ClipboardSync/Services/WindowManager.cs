@@ -1,5 +1,6 @@
 using ClipboardSync.Messaging;
 using Photino.NET;
+using PhotinoNetUtils.Hosting;
 using PhotinoNetUtils.Interop;
 using PhotinoNetUtils.Messaging;
 using PhotinoNetUtils.Platform;
@@ -45,6 +46,31 @@ internal partial class WindowManager
     /// <summary>Address the window loads the interface from, set before the window is created.</summary>
     public string AppUrl { get; set; } = "";
 
+    /// <summary>The scheme the page is served from, for example <c>clipboardsync</c>.</summary>
+    public const string AppScheme = "clipboardsync";
+
+    /// <summary>
+    ///     Serves the interface and the page's calls over <see cref="AppScheme" />. Set before the
+    ///     window is created; a debug build leaves it null and loads the interface from Vite.
+    /// </summary>
+    public SchemeServer? Scheme { get; set; }
+
+    /// <summary>Answers the page's requests; every window that loads the scheme needs this.</summary>
+    private PhotinoResourceResponse? HandleResource(object sender, ulong requestId, string method, string url,
+                                                    string headers, ReadOnlyMemory<byte> body)
+    {
+        // A null answer means "reply later", so it must not be turned into a 404 here.
+        if (Scheme is { } scheme)
+            return scheme.Handle(sender, requestId, method, url, headers, body);
+
+        return new PhotinoResourceResponse
+        {
+            StatusCode = 404,
+            Headers = "Content-Type: text/plain",
+            Body = new MemoryStream("Not found"u8.ToArray())
+        };
+    }
+
     /// <summary>Whether the window is shown at startup instead of hiding to the tray.</summary>
     public bool ShowMainWindowOnStartup { get; set; } = true;
 
@@ -78,6 +104,8 @@ internal partial class WindowManager
             .SetContextMenuEnabled(false)
             .RegisterWebMessageReceivedHandler((sender, message) =>
                 _ = NativeBridge.HandleMessageAsync(sender as PhotinoWindow, message))
+            // Everything the page asks for arrives through the app's own scheme.
+            .RegisterResourceHandler(AppScheme, HandleResource)
             .RegisterWindowClosingHandler((_, _) =>
             {
                 // Stay resident: closing the window hides it instead of shutting down.

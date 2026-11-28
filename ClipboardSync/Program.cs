@@ -82,10 +82,13 @@ internal static class Program
             using var server = AppServer.Start();
 
 #if !DEBUG
-            var appUrl = $"{server.BaseUrl}/index.html?v={AppBuild.Token}";
+            // The page is loaded from the app's own scheme: .NET answers every asset, every call and
+            // every data route behind it, so there is no address, port or token in the URL.
+            var appUrl = $"{WindowManager.AppScheme}://app/index.html?v={AppBuild.Token}";
 #else
-            // A Debug build always talks to the Vite dev server, which is where hot reload lives.
-            var appUrl = "http://127.0.0.1:3300";
+            // A Debug build always talks to the Vite dev server, which is where hot reload lives. The
+            // build token keeps a web view from showing a cached document after a rebuild.
+            var appUrl = $"{Constants.DevServerUrl}/index.html?v={AppBuild.Token}";
 #endif
 
             Log.Information("Serving React app at {AppUrl}", appUrl);
@@ -112,6 +115,12 @@ internal static class Program
             var manager = WindowManager.Instance;
             manager.AppUrl = appUrl;
             manager.IconPath = AppIcon.EnsureExtracted(typeof(Program).Assembly, Constants.Name);
+
+#if !DEBUG
+            // One origin for the page, its assets, its calls and its data.
+            manager.Scheme = SchemeServer.Create(Constants.DataDirectory, typeof(Program).Assembly)
+                .ForwardData(server);
+#endif
 
             // Without a tray the window is the only way back in, so it always shows there.
             var hasTray = OperatingSystem.IsWindows() ||
