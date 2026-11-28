@@ -109,12 +109,17 @@
 
 
     <!-- The native library comes from Libs beside the project; it has to sit next to the executable
-         in a build and in a publish, for Windows and for Linux. -->
+         in a build and in a publish. All three platforms keep their library here, built by
+         photino.Native.rs' CI, so a checkout can be published for any of them. -->
     <ItemGroup>
         <PhotinoNativeLibrary Include="Libs\Photino.Native.dll"
                               Condition="'$(RuntimeIdentifier)' == 'win-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))"/>
         <PhotinoNativeLibrary Include="Libs\Photino.Native.so"
                               Condition="'$(RuntimeIdentifier)' == 'linux-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Linux')))"/>
+        <!-- macOS is not a target this app starts on yet (Program refuses it), but the library is
+             kept beside the other two so a checkout is not missing one platform. -->
+        <PhotinoNativeLibrary Include="Libs\Photino.Native.dylib"
+                              Condition="'$(RuntimeIdentifier)' == 'osx-x64' Or '$(RuntimeIdentifier)' == 'osx-arm64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('OSX')))"/>
     </ItemGroup>
 
     <Target Name="CopyPhotinoNativeOnBuild" AfterTargets="Build" Condition="'@(PhotinoNativeLibrary)' != ''">
