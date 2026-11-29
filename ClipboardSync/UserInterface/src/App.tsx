@@ -88,6 +88,13 @@ export default function App() {
                 return;
             }
 
+            if (message.type === "app.resume") {
+                // The host waits for this before it pushes events again: either the frozen page is
+                // answering, or a dropped one has just mounted.
+                window.setTimeout(() => Native.send({type: "app.ready"}), 200);
+                return;
+            }
+
             if (message.type !== "app.navigate")
                 return;
 

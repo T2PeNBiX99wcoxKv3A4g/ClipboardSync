@@ -24,16 +24,26 @@ internal partial class WindowManager
 
     private readonly Lock _gate = new();
 
+    /// <summary>
+    ///     How long the window may stay hidden before its page is dropped. Long on purpose: a window
+    ///     that comes back within it must be exactly as fast as before, and only an app that sits in
+    ///     the tray all day should pay the one page load it costs on the way back.
+    /// </summary>
+    private static readonly TimeSpan SuspendDelay = TimeSpan.FromMinutes(5);
+
     /// <summary>The newest event of each type, held until the page reports in.</summary>
     private readonly Dictionary<string, string> _pending = new();
 
     private bool _allowClose;
+    private bool _hidden;
     private bool _hideWhenRendered;
     private PhotinoWindow? _mainWindow;
 
     /// <summary>Whether the interface has reported in; before that, pushing an event to it crashes.</summary>
     private bool _mainWindowReady;
 
+    private bool _suspended;
+    private CancellationTokenSource? _suspend;
     private WebViewRecovery? _webViewRecovery;
 
     private WindowManager() => NativeBridge.MessageReceived += HandleMessageAsync;
@@ -129,7 +139,7 @@ internal partial class WindowManager
             {
                 _hideWhenRendered = true;
                 Log.Information("Starting hidden; the window stays minimised until its interface has rendered");
-                _ = Task.Delay(TimeSpan.FromSeconds(10)).ContinueWith(_ => HideWhenRendered());
+                _ = Task.Delay(TimeSpan.FromMinutes(5)).ContinueWith(_ => HideWhenRendered());
             }
 
             MainWindowCreated?.Invoke();
@@ -147,6 +157,7 @@ internal partial class WindowManager
     public void ShowMainWindow(string? page = null)
     {
         Log.Information("Showing the main window");
+        RunOnMainWindow(Resume);
         RunOnMainWindow(() => Show(_mainWindow!));
 
         if (page is { Length: > 0 })
@@ -157,9 +168,89 @@ internal partial class WindowManager
     {
         Log.Information("Hiding the main window");
         RunOnMainWindow(() => Hide(_mainWindow!));
+        HideState();
 
         // A hidden window has nothing to draw, so it is a good moment to hand the heap back.
         AppMemory.TrimIfBloated();
+    }
+
+    /// <summary>
+    ///     The window is out of sight. An idle clipboard history is a lot of page, and it is the
+    ///     largest part of what a tray app keeps in memory, so it is dropped after a while. The delay
+    ///     is deliberately long: anything shorter would make opening the window again slower than
+    ///     leaving the page loaded, and a window that comes back within it is untouched.
+    /// </summary>
+    private void HideState()
+    {
+        _hidden = true;
+        CancelSuspend();
+
+        var cts = new CancellationTokenSource();
+        _suspend = cts;
+
+        _ = Task.Delay(SuspendDelay, cts.Token).ContinueWith(task =>
+        {
+            if (task.IsCanceled) return;
+            RunOnMainWindow(Suspend);
+        }, TaskScheduler.Default);
+    }
+
+    /// <summary>Drops the page, and holds events until it reports ready again.</summary>
+    private void Suspend()
+    {
+        if (!_hidden || _suspended || _mainWindow is not { } window)
+            return;
+
+        var state = Try.Run(() => window.SetPageSuspended(true)).GetOrElse(ex =>
+        {
+            Log.Debug(ex, "The page was not suspended");
+            return PhotinoPageState.Unsupported;
+        });
+
+        if (state == PhotinoPageState.Unsupported)
+            return;
+
+        _suspended = true;
+        _mainWindowReady = false;
+        Log.Information("Dropped the hidden page");
+    }
+
+    /// <summary>
+    ///     Brings the page back before the window is shown. A resumed page that was only frozen (Windows)
+    ///     is still the one the interface was on, so it is ready at once; a dropped one (Linux) loads
+    ///     again and reports ready when it is mounted.
+    /// </summary>
+    private void Resume()
+    {
+        _hidden = false;
+        CancelSuspend();
+
+        if (!_suspended || _mainWindow is not { } window)
+            return;
+
+        _suspended = false;
+
+        var state = Try.Run(() => window.SetPageSuspended(false)).GetOrElse(ex =>
+        {
+            Log.Debug(ex, "The page was not resumed");
+            return PhotinoPageState.Unsupported;
+        });
+
+        Log.Information("Restored the page ({State})", state);
+
+        // The page comes back either frozen (Windows, still the same one) or dropped and loaded again
+        // (Linux). Asking the interface to report in covers both: the frozen page answers at once,
+        // the reloaded one when it is mounted, and nothing is pushed to a page that is loading.
+        var message = Try.Run(() => NativeBridge.SerializeEvent("app.resume")).GetOrNull();
+        if (message is not null)
+            Send(message, "app.resume");
+    }
+
+    private void CancelSuspend()
+    {
+        _suspend?.Cancel();
+        _suspend?.Dispose();
+        _suspend = null;
     }
 
     /// <summary>Runs an action on the UI thread, once the message loop is running.</summary>
@@ -199,6 +290,7 @@ internal partial class WindowManager
 
         _hideWhenRendered = false;
         RunOnMainWindow(() => Hide(window));
+        HideState();
     }
 
     private void FlushPending()
@@ -273,6 +365,7 @@ internal partial class WindowManager
     public void Exit()
     {
         _allowClose = true;
+        CancelSuspend();
         _webViewRecovery?.Dispose();
         RunOnMainWindow(() => _mainWindow?.Close());
     }
