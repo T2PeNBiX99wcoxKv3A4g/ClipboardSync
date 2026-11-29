@@ -25,9 +25,9 @@ if [[ ! -f "$publish_dir/ClipboardSync" ]]; then
     exit 1
 fi
 
-# The native layer sits beside the executable; the single-file bundle does not carry it.
-if [[ ! -f "$publish_dir/Photino.Native.so" ]]; then
-    echo "No Photino.Native.so in $publish_dir; publish for linux-x64 first." >&2
+# One file is packaged, so the native layer has to be inside it.
+if ! grep -aq 'Photino.Native.so' "$publish_dir/ClipboardSync"; then
+    echo "ClipboardSync does not carry Photino.Native.so; the published single file is incomplete." >&2
     exit 1
 fi
 
@@ -38,7 +38,6 @@ trap 'rm -rf "$stage" "$topdir"' EXIT
 # rpmbuild wants the payload as a source archive named after the package and version.
 mkdir -p "$stage/clipboardsync-$version"
 install -m 0755 "$publish_dir/ClipboardSync" "$stage/clipboardsync-$version/ClipboardSync"
-install -m 0644 "$publish_dir/Photino.Native.so" "$stage/clipboardsync-$version/Photino.Native.so"
 install -m 0644 "$here/clipboardsync.desktop" "$here/clipboardsync.png" "$stage/clipboardsync-$version/"
 tar -C "$stage" -czf "$stage/clipboardsync-$version.tar.gz" "clipboardsync-$version"
 

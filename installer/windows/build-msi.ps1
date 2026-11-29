@@ -7,9 +7,8 @@
     workflow sets, and also accepts them as parameters for local use. WiX is installed as a local .NET
     tool on first use, so the only prerequisite is the .NET SDK the project is built with.
 
-    The package needs the executable and the native layer beside it. The single-file bundle does not
-    carry the native library: the build copies it into the publish folder after the bundle is made,
-    so the package has to install it as its own file.
+    The package needs nothing but the single-file executable: the native layer is inside the bundle
+    and is unpacked beside the running process at startup.
 
 .EXAMPLE
     ./installer/windows/build-msi.ps1 -Version 0.1.0 -SourceDir publish/win-x64 -OutputDir release
@@ -37,10 +36,11 @@ if (-not (Test-Path (Join-Path $source "ClipboardSync.exe"))) {
     throw "No ClipboardSync.exe in $source; publish for win-x64 first."
 }
 
-# The app loads the native layer from beside the executable, and the single-file bundle does not
-# carry it. Packaging without it installs an app that cannot start.
-if (-not (Test-Path (Join-Path $source "Photino.Native.dll"))) {
-    throw "No Photino.Native.dll in $source; the app loads it beside the executable."
+# The package ships one file, so the native layer has to be inside it. This is the check that
+# catches a publish whose bundle lost it (an app that installs and then cannot start).
+$bytes = [IO.File]::ReadAllBytes((Join-Path $source "ClipboardSync.exe"))
+if (-not [Text.Encoding]::ASCII.GetString($bytes).Contains("Photino.Native.dll")) {
+    throw "ClipboardSync.exe does not carry Photino.Native.dll; the published single file is incomplete."
 }
 
 # WiX ships as a .NET tool; keep it local to this repository instead of polluting the machine.
