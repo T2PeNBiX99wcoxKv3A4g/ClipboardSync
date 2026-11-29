@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.16.0](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.15.8..v0.16.0) - 2026-11-29
+
+### ⛰️  Features
+
+- Serve the interface from clipboardsync:// - ([2f52f2b](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/2f52f2bcf73936d35ffe9071ffa7a779684c36ee))
+
+### 🐛 Bug Fixes
+
+- *(startup)* Prewarm only in the process that shows a window - ([3421c52](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/3421c52e02aff7a15eba576652bb4b13b9d792e4))
+
+### 🚜 Refactor
+
+- Use the shared page suspension - ([8b70e27](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/8b70e271a41c6ebefc24c3606c1c040b5008be6a))
+- Prepare the web view folder through the shared helper - ([4d06c21](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/4d06c217c2d37c7a21d2b0a1ec082b05a203f649))
+- Carry the interface and its data over the app scheme - ([26c0437](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/26c0437a9455f119084822022cf7b90504cae05a))
+
+### ⚡ Performance
+
+- *(linux)* Drop the hidden interface from memory - ([9d260a9](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/9d260a9509799df5da4274a3d1685287eb26d5ee))
+- Prewarm the browser and trim the publish fully - ([fcffefc](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/fcffefc13d1e6aad24ace68160c2ddc7c86f9ff9))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(libs)* Update Photino and the shared library to 0.51.0 - ([e14bec3](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/e14bec31bffb216fecbe5685bbe27fee353cabd0))
+- *(libs)* Update the shared library and bridge to 0.50.1 - ([fd499cc](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/fd499ccb3ec64b98f243519fffc590c1233415dd))
+- *(libs)* Carry the native library for all three platforms - ([d21d5a4](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/d21d5a45b53754bc3f7561c6b68b55a750c4cf63))
+- *(libs)* Update the shared library and bridge to 0.49.0 - ([c29e22d](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/c29e22d0292eb5d8f6b34d634955fb43a532ae5b))
+- *(libs)* Update the shared library and bridge to 0.48.0 - ([4d3bb38](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/4d3bb38879e33f1ad0840954de308561df179214))
+- *(libs)* Update the shared library and bridge to 0.47.0 - ([3ddd36d](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/3ddd36d3592fbbe4685214b7e84d828932fa5dfa))
+- Update Photino.Native to the scheme header fix - ([d81a994](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/d81a994ced71464b741ce660f1a818b862770807))
+- Update PhotinoNETUtils to 0.50.0 - ([85a82f3](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/85a82f3d8a52206adbddb15fdeb61cc7fc5a49c6))
+- Update Photino binaries to the profile and prewarm build - ([9f528ad](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/9f528add486057df006b369b3ef288dd7165bfbf))
+- Update the Photino and shared libraries - ([5a8d169](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/5a8d169990ce567e48ef2096314ad48f6321f31a))
+- Update the Photino native library - ([9bf641a](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/9bf641a7c82b4e7873c35bbd28d19809f74040c6))
+- Update Photino native and managed libraries - ([14e225d](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/14e225d6bd93387086ebed8b1c0165075f2530dd))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([4433508](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/4433508fa0728c8d574e0a3d02d1e17cffb525d9))
+
+
 ## [0.15.8](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.15.7..v0.15.8) - 2026-11-28
 
 ### 🚜 Refactor
