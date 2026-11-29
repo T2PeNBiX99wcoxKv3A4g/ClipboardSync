@@ -28,12 +28,6 @@ internal static class Program
         // The bridge serializes through this context; it has to know it before the interface speaks.
         NativeBridge.Initialize(AppJsonContext.Default);
 
-        // The browser is the slowest part of a launch, so its environment starts before anything
-        // else and runs while the settings, the translations and the services are loaded below.
-        // The profile has to be settled (and an old build's cache dropped) first.
-        WindowManager.PrepareWebViewData();
-        PrewarmBrowser();
-
         // Discover the translation files first: settings normalization maps a stored locale to one of them.
         Localization.Initialize(typeof(Program).Assembly, "ClipboardSync.Resources.i18n.",
             () => SettingsService.Instance.Language);
@@ -79,6 +73,13 @@ internal static class Program
                 singleInstance.ForwardAsync(args.Length == 0 ? ["--activate"] : args).GetAwaiter().GetResult();
                 return;
             }
+
+            // The browser is the slowest part of a launch, so its environment starts here and runs
+            // while everything below is set up. It has to wait until this process is known to be the
+            // one that will show a window: a forwarded launch, a `--identity` query and the Linux
+            // program name all come first, and none of them may start a browser.
+            WindowManager.PrepareWebViewData();
+            PrewarmBrowser();
 
             // One local server for the debug build only: Vite serves the page and forwards the data
             // routes to it. A release build has none — the app's own scheme carries the page, every
