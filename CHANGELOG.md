@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.16.3](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.16.2..v0.16.3) - 2026-11-29
+
+### 🚜 Refactor
+
+- Ping the page and let it pull each event body - ([69e4ccd](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/69e4ccdfbc831a4278b30c5d5aa6a98c213b8e4d))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([c50a860](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/c50a86028d53d6c7b414f15a2bfd52fed017889c))
+
+
 ## [0.16.2](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.16.1..v0.16.2) - 2026-11-29
 
 ### ⚡ Performance
