@@ -108,9 +108,26 @@
     </ItemGroup>
 
 
-    <!-- The native library comes from Libs beside the project; it has to sit next to the executable
-         in a build and in a publish. All three platforms keep their library here, built by
-         photino.Native.rs' CI, so a checkout can be published for any of them. -->
+    <!-- The native library comes from Libs beside the project. It goes into the publish list as
+         well, so the single-file bundle carries it and the published executable runs on its own;
+         IncludeNativeLibrariesForSelfExtract extracts it at startup. The copy targets below still
+         leave a file beside the executable, which is where the packages install it and where a
+         platform loads it without unpacking anything. -->
+    <ItemGroup>
+        <None Include="Libs\Photino.Native.dll"
+              Condition="'$(RuntimeIdentifier)' == 'win-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))"
+              Link="Photino.Native.dll"
+              CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest"
+              AssetType="native"/>
+        <None Include="Libs\Photino.Native.so"
+              Condition="'$(RuntimeIdentifier)' == 'linux-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Linux')))"
+              Link="Photino.Native.so"
+              CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest"
+              AssetType="native"/>
+    </ItemGroup>
+
     <ItemGroup>
         <PhotinoNativeLibrary Include="Libs\Photino.Native.dll"
                               Condition="'$(RuntimeIdentifier)' == 'win-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))"/>
@@ -129,4 +146,14 @@
     <Target Name="CopyPhotinoNativeOnPublish" AfterTargets="Publish" Condition="'@(PhotinoNativeLibrary)' != ''">
         <Copy SourceFiles="@(PhotinoNativeLibrary)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true"/>
     </Target>
+  <!-- PublishSingleFile decides what goes into the bundle by AssetType. A file whose extension it
+       does not know (.so, .dylib) stays beside the executable unless it is marked as a native library;
+       the Windows .dll happens to be bundled either way. -->
+  <Target Name="MarkPhotinoNativeForBundle" BeforeTargets="_ComputeFilesToBundle">
+    <ItemGroup>
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)"
+                             Condition="'%(Filename)%(Extension)' == 'Photino.Native.so' or '%(Filename)%(Extension)' == 'Photino.Native.dylib' or '%(Filename)%(Extension)' == 'Photino.Native.dll'"
+                             AssetType="native"/>
+    </ItemGroup>
+  </Target>
 </Project>
