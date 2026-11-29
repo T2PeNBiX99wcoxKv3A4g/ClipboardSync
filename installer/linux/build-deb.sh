@@ -25,10 +25,17 @@ if [[ ! -f "$publish_dir/ClipboardSync" ]]; then
     exit 1
 fi
 
+# The native layer sits beside the executable; the single-file bundle does not carry it.
+if [[ ! -f "$publish_dir/Photino.Native.so" ]]; then
+    echo "No Photino.Native.so in $publish_dir; publish for linux-x64 first." >&2
+    exit 1
+fi
+
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 
 install -Dpm 0755 "$publish_dir/ClipboardSync" "$stage/opt/ClipboardSync/ClipboardSync"
+install -Dpm 0644 "$publish_dir/Photino.Native.so" "$stage/opt/ClipboardSync/Photino.Native.so"
 install -Dpm 0644 "$here/clipboardsync.desktop" "$stage/usr/share/applications/clipboardsync.desktop"
 install -Dpm 0644 "$here/clipboardsync.png" "$stage/usr/share/icons/hicolor/256x256/apps/clipboardsync.png"
 
@@ -46,7 +53,7 @@ Architecture: amd64
 Maintainer: yukiyosanako <yukiyosanako@users.noreply.github.com>
 Installed-Size: $(du -sk "$stage" | cut -f1)
 Depends: libgtk-3-0 | libgtk-3-0t64, libwebkit2gtk-4.1-0, libnotify4, libicu72 | libicu74 | libicu76, libssl3 | libssl3t64, zlib1g, libkrb5-3, fontconfig, libfreetype6
-Recommends: imagemagick
+Recommends: wl-clipboard, xclip, imagemagick
 Homepage: https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync
 Description: Clipboard sharing between your own devices
  ClipboardSync keeps one clipboard board across the devices you pair. Copying

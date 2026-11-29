@@ -25,6 +25,10 @@ Requires:       krb5-libs
 Requires:       fontconfig
 Requires:       freetype
 
+# Optional: reads images and files from the clipboard, which the GTK fallback cannot.
+Recommends:     wl-clipboard
+Recommends:     xclip
+
 # Optional: converts JPEG, WebP and BMP clipboard images to PNG for sharing.
 Recommends:     ImageMagick
 
@@ -38,6 +42,7 @@ peer-to-peer session, with no account and no server in the middle.
 
 %install
 install -Dpm 0755 ClipboardSync %{buildroot}/opt/ClipboardSync/ClipboardSync
+install -Dpm 0644 Photino.Native.so %{buildroot}/opt/ClipboardSync/Photino.Native.so
 install -Dpm 0644 clipboardsync.desktop %{buildroot}%{_datadir}/applications/clipboardsync.desktop
 install -Dpm 0644 clipboardsync.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/clipboardsync.png
 
@@ -57,10 +62,11 @@ touch --no-create %{_datadir}/icons/hicolor >/dev/null 2>&1 || :
 
 %files
 /opt/ClipboardSync/ClipboardSync
+/opt/ClipboardSync/Photino.Native.so
 %{_bindir}/clipboardsync
 %{_datadir}/applications/clipboardsync.desktop
 %{_datadir}/icons/hicolor/256x256/apps/clipboardsync.png
 
 %changelog
-* Tue Nov 03 2026 yukiyosanako <yukiyosanako@users.noreply.github.com> - @VERSION@-1
+* @DATE@ yukiyosanako <yukiyosanako@users.noreply.github.com> - @VERSION@-1
 - Package the published ClipboardSync build.

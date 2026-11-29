@@ -7,7 +7,9 @@
     workflow sets, and also accepts them as parameters for local use. WiX is installed as a local .NET
     tool on first use, so the only prerequisite is the .NET SDK the project is built with.
 
-    The package needs nothing but the single-file executable.
+    The package needs the executable and the native layer beside it. The single-file bundle does not
+    carry the native library: the build copies it into the publish folder after the bundle is made,
+    so the package has to install it as its own file.
 
 .EXAMPLE
     ./installer/windows/build-msi.ps1 -Version 0.1.0 -SourceDir publish/win-x64 -OutputDir release
@@ -33,6 +35,12 @@ $wxs = Join-Path $PSScriptRoot "ClipboardSync.wxs"
 
 if (-not (Test-Path (Join-Path $source "ClipboardSync.exe"))) {
     throw "No ClipboardSync.exe in $source; publish for win-x64 first."
+}
+
+# The app loads the native layer from beside the executable, and the single-file bundle does not
+# carry it. Packaging without it installs an app that cannot start.
+if (-not (Test-Path (Join-Path $source "Photino.Native.dll"))) {
+    throw "No Photino.Native.dll in $source; the app loads it beside the executable."
 }
 
 # WiX ships as a .NET tool; keep it local to this repository instead of polluting the machine.

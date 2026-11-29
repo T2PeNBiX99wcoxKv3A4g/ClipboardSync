@@ -25,6 +25,12 @@ if [[ ! -f "$publish_dir/ClipboardSync" ]]; then
     exit 1
 fi
 
+# The native layer sits beside the executable; the single-file bundle does not carry it.
+if [[ ! -f "$publish_dir/Photino.Native.so" ]]; then
+    echo "No Photino.Native.so in $publish_dir; publish for linux-x64 first." >&2
+    exit 1
+fi
+
 stage="$(mktemp -d)"
 topdir="$(mktemp -d)"
 trap 'rm -rf "$stage" "$topdir"' EXIT
@@ -32,12 +38,14 @@ trap 'rm -rf "$stage" "$topdir"' EXIT
 # rpmbuild wants the payload as a source archive named after the package and version.
 mkdir -p "$stage/clipboardsync-$version"
 install -m 0755 "$publish_dir/ClipboardSync" "$stage/clipboardsync-$version/ClipboardSync"
+install -m 0644 "$publish_dir/Photino.Native.so" "$stage/clipboardsync-$version/Photino.Native.so"
 install -m 0644 "$here/clipboardsync.desktop" "$here/clipboardsync.png" "$stage/clipboardsync-$version/"
 tar -C "$stage" -czf "$stage/clipboardsync-$version.tar.gz" "clipboardsync-$version"
 
 mkdir -p "$topdir"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
 cp "$stage/clipboardsync-$version.tar.gz" "$topdir/SOURCES/"
-sed "s/@VERSION@/$version/g" "$here/clipboardsync.spec" > "$topdir/SPECS/clipboardsync.spec"
+sed -e "s/@VERSION@/$version/g" -e "s/@DATE@/$(date '+%a %b %d %Y')/g" \
+    "$here/clipboardsync.spec" > "$topdir/SPECS/clipboardsync.spec"
 
 rpmbuild --define "_topdir $topdir" -bb "$topdir/SPECS/clipboardsync.spec"
 

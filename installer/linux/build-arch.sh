@@ -25,10 +25,17 @@ if [[ ! -f "$publish_dir/ClipboardSync" ]]; then
     exit 1
 fi
 
+# The native layer sits beside the executable; the single-file bundle does not carry it.
+if [[ ! -f "$publish_dir/Photino.Native.so" ]]; then
+    echo "No Photino.Native.so in $publish_dir; publish for linux-x64 first." >&2
+    exit 1
+fi
+
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 
 install -Dpm 0755 "$publish_dir/ClipboardSync" "$stage/opt/ClipboardSync/ClipboardSync"
+install -Dpm 0644 "$publish_dir/Photino.Native.so" "$stage/opt/ClipboardSync/Photino.Native.so"
 install -Dpm 0644 "$here/clipboardsync.desktop" "$stage/usr/share/applications/clipboardsync.desktop"
 install -Dpm 0644 "$here/clipboardsync.png" "$stage/usr/share/icons/hicolor/256x256/apps/clipboardsync.png"
 
@@ -57,6 +64,8 @@ depend = zlib
 depend = krb5
 depend = fontconfig
 depend = freetype2
+optdepend = wl-clipboard: read images and files from the clipboard on Wayland
+optdepend = xclip: read images and files from the clipboard on X11
 optdepend = imagemagick: convert JPEG, WebP and BMP clipboard images to PNG
 EOF
 

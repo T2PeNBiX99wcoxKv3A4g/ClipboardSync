@@ -65,6 +65,11 @@
                 </File>
                 <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
             </Component>
+            <!-- The native layer is loaded from beside the executable; it is not part of the
+                 single-file bundle, so the package has to carry it. -->
+            <Component Id="PhotinoNative" Directory="INSTALLFOLDER" Guid="*">
+                <File Id="PhotinoNativeDll" Source="$(var.SourceDir)\Photino.Native.dll" KeyPath="yes" />
+            </Component>
         </ComponentGroup>
     </Fragment>
 </Wix>
