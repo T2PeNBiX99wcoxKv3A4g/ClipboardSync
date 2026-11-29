@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.16.1](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.16.0..v0.16.1) - 2026-11-29
+
+### 🐛 Bug Fixes
+
+- *(installer)* Ship the native layer with the packages - ([9cee4bb](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/9cee4bbd0592ebda5eac94456c74ce3155fc1d0e))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([2888e33](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/2888e33f508e078fd5adecea1a19182722771635))
+
+### Build
+
+- Publish and package a single executable - ([3d7ea64](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/3d7ea642a0438d5aeac74511f580802ecd1f33ba))
+- Bundle the native layer into the single file - ([13eb00d](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/13eb00dd5c82d9185a21edb312482ea230e37a57))
+
+
 ## [0.16.0](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.15.8..v0.16.0) - 2026-11-29
 
 ### ⛰️  Features
