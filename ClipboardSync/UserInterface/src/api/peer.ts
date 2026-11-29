@@ -1,5 +1,6 @@
 import {Native} from "@photino-net-utils/bridge";
 import {data, readBlock} from "./data";
+import {onPushedEvent} from "./events";
 
 export type TransferStatus =
     | "synced"
@@ -161,14 +162,6 @@ export async function clearHistory(): Promise<void> {
     await Native.request("history.clear");
 }
 
-function onEvent<T>(type: string, handler: (payload: T) => void): () => void {
-    if (!Native.available) return () => undefined;
-
-    return Native.on((message) => {
-        if (message.type === type && message.data) handler(message.data as T);
-    });
-}
-
 /** A change notice without a body: the listener fetches what it needs. */
 function onPing(type: string, handler: () => void): () => void {
     if (!Native.available) return () => undefined;
@@ -279,13 +272,13 @@ function toDevice(row: Record<string, string | number>): DeviceInfo {
 }
 
 export function onPairCode(handler: (payload: PairCode) => void): () => void {
-    return onEvent("pair.code", handler);
+    return onPushedEvent("pair.code", handler);
 }
 
 export function onPairRequest(handler: (payload: IncomingPairRequest) => void): () => void {
-    return onEvent("pair.request", handler);
+    return onPushedEvent("pair.request", handler);
 }
 
 export function onPairResult(handler: (payload: PairResult) => void): () => void {
-    return onEvent("pair.result", handler);
+    return onPushedEvent("pair.result", handler);
 }

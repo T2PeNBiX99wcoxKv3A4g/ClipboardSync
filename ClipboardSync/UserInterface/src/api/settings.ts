@@ -1,4 +1,5 @@
-import {loadSettings, loadSettingsDefaults, Native, saveSettings as save} from "@photino-net-utils/bridge";
+import {loadSettings, loadSettingsDefaults, saveSettings as save} from "@photino-net-utils/bridge";
+import {onPushedEvent} from "./events";
 import type {AppSettingsGenerated} from "./settings.generated";
 
 /** Mirrors `ClipboardSync.Models.AppSettings`; generated from the C# model. */
@@ -23,9 +24,5 @@ export async function getSettingsDefaults(): Promise<Settings> {
 
 /** Fires when the settings were saved, so every open view can pick the new values up. */
 export function onSettingsChanged(handler: (settings: Settings) => void): () => void {
-    if (!Native.available) return () => undefined;
-
-    return Native.on((message) => {
-        if (message.type === "settings.changed" && message.data) handler(message.data as Settings);
-    });
+    return onPushedEvent("settings.changed", handler);
 }

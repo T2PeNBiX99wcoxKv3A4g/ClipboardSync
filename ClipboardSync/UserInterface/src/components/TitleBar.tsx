@@ -1,6 +1,7 @@
 import styled from "styled-components";
-import {useTranslation, useWindowControls, useWindowDrag} from "@photino-net-utils/bridge";
+import {useTranslation, useWindowDrag} from "@photino-net-utils/bridge";
 import {BrandMark} from "./Brand";
+import {useWindowControls} from "../hooks/window";
 
 /** The interface draws the window title bar; the host hides the native one but keeps its frame. */
 export function TitleBar() {

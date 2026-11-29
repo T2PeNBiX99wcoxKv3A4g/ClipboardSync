@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ClipboardSync.Hosting;
 using ClipboardSync.Messaging;
 using Photino.NET;
@@ -33,6 +34,12 @@ internal partial class WindowManager
 
     /// <summary>The newest event of each type, held until the page reports in.</summary>
     private readonly Dictionary<string, string> _pending = new();
+
+    /// <summary>
+    ///     The newest event of each type as it was pushed, so a page that only received a ping can ask
+    ///     for the body through <c>app.pull</c>.
+    /// </summary>
+    private readonly Dictionary<string, string> _latest = new();
 
     private bool _allowClose;
     private bool _hideWhenRendered;
@@ -198,14 +205,20 @@ internal partial class WindowManager
     public void RunOnMainWindow(Action action) => _mainWindow?.Invoke(action);
 
     /// <summary>
-    ///     Pushes an event to the interface. Anything sent while the web view is still loading would
-    ///     abort the process, so the newest event of each type waits and is sent once the page is ready.
+    ///     Pushes an event to the interface. A release build only sends a bare ping and keeps the body
+    ///     here, where the page reads it back with <c>app.pull</c>; a debug build is served by Vite and
+    ///     has no scheme of its own, so its events still carry the body. Anything sent while the web
+    ///     view is still loading would abort the process, so the newest event of each type waits and is
+    ///     sent once the page is ready.
     /// </summary>
     public void NotifyMainWindow(string type, object? data)
     {
         var message = Try.Run(() => NativeBridge.SerializeEvent(type, data)).GetOrNull();
         if (message is null)
             return;
+
+        lock (_gate)
+            _latest[type] = message;
 
         if (!_mainWindowReady)
         {
@@ -217,8 +230,19 @@ internal partial class WindowManager
             return;
         }
 
-        Send(message, type);
+        Send(Push(type, message), type);
     }
+
+    /// <summary>
+    ///     What the web view receives: the whole event in a debug build, which has no scheme to fetch
+    ///     the body from, and a bare ping in release, where the page asks for the body instead.
+    /// </summary>
+    private static string Push(string type, string message) =>
+#if DEBUG
+        message;
+#else
+        NativeBridge.SerializeEvent(type);
+#endif
 
     private void Send(string message, string type) =>
         Try.Run(() => _mainWindow?.SendWebMessage(message))
@@ -245,7 +269,7 @@ internal partial class WindowManager
         }
 
         foreach (var (type, message) in pending)
-            Send(message, type);
+            Send(Push(type, message), type);
     }
 
     private Task<NativeResponse?> HandleMessageAsync(NativeContext context)
@@ -276,6 +300,9 @@ internal partial class WindowManager
                         .OnFailure(ex => Log.Warning(ex, "Could not start a drag")));
                 break;
 
+            case "app.pull":
+                return Task.FromResult<NativeResponse?>(Pull(context));
+
             case "window.resize":
                 RunOnMainWindow(() =>
                 {
@@ -288,6 +315,28 @@ internal partial class WindowManager
         }
 
         return Task.FromResult<NativeResponse?>(null);
+    }
+
+    /// <summary>
+    ///     Answers a ping with the body of the event that triggered it: a release build pushes only the
+    ///     type, so this is how the page learns what changed. The body is the same serialization a
+    ///     debug build would have handed over with the event.
+    /// </summary>
+    private NativeResponse Pull(NativeContext context)
+    {
+        if (context.Payload<EventPullRequest>()?.Type is not { Length: > 0 } type)
+            return context.Fail("app.pull.result", "An event type is required.");
+
+        string? message;
+        lock (_gate)
+            _latest.TryGetValue(type, out message);
+
+        var payload = message is null
+            ? null
+            : Try.Run(() => JsonSerializer.Deserialize(message, AppJsonContext.Default.NativeEvent))
+                .GetOrNull()?.Data;
+
+        return context.Reply("app.pull.result", new AppEventPayload(type, payload));
     }
 
     private void NotifyWindowState(bool maximized) =>

@@ -39,6 +39,8 @@ namespace ClipboardSync.Messaging;
 [JsonSerializable(typeof(WindowStatePayload))]
 [JsonSerializable(typeof(WindowResizeRequest))]
 [JsonSerializable(typeof(AppNavigatePayload))]
+[JsonSerializable(typeof(EventPullRequest))]
+[JsonSerializable(typeof(AppEventPayload))]
 [JsonSerializable(typeof(OpenUrlRequest))]
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(PairedDevice))]

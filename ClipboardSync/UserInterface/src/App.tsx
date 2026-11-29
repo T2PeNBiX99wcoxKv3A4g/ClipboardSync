@@ -1,9 +1,11 @@
 import {useEffect, useRef, useState} from "react";
 import styled, {keyframes} from "styled-components";
-import {Native, ResizeHandles, type LocalizationKey, type ThemeMode, useTheme, useTranslation, useWindowCorners} from "@photino-net-utils/bridge";
+import {Native, ResizeHandles, type LocalizationKey, type ThemeMode, useTheme, useTranslation} from "@photino-net-utils/bridge";
 import {type AppInfo, cancelUpdateDownload, getAppInfo, getUpdateStatus, installUpdate, type UpdateCheck, onUpdateChangelog, onUpdateProgress, type UpdateProgress, startUpdateDownload} from "./api/system";
 import {getSettings, onSettingsChanged} from "./api/settings";
 import {type ClipboardItem, copyFiles, copyImage, copyText} from "./api/peer";
+import {onPushedEvent} from "./api/events";
+import {useWindowCorners} from "./hooks/window";
 import {Sidebar} from "./components/Sidebar";
 import {TitleBar} from "./components/TitleBar";
 import {UpdateDialog} from "./components/UpdateDialog";
@@ -80,27 +82,27 @@ export default function App() {
         return () => window.clearTimeout(timer);
     }, []);
 
-    // The tray can ask for a page while the window is hidden.
+    // The host pings for what changed; every body is read back from the host with the page's own
+    // requests. The tray can ask for a page while the window is hidden.
     useEffect(() => {
-        return Native.on((message) => {
-            if (message.type === "update.checked") {
-                setUpdate((message.data as UpdateCheck | undefined) ?? null);
-                return;
-            }
+        const offUpdate = onPushedEvent<UpdateCheck>("update.checked", setUpdate);
 
-            if (message.type === "app.resume") {
-                // The host waits for this before it pushes events again: either the frozen page is
-                // answering, or a dropped one has just mounted.
-                window.setTimeout(() => Native.send({type: "app.ready"}), 200);
-                return;
-            }
-
-            if (message.type !== "app.navigate")
-                return;
-
-            const next = (message.data as { page?: Page } | undefined)?.page;
+        const offNavigate = onPushedEvent<{ page?: Page }>("app.navigate", ({page: next}) => {
             if (next) setPage(next);
         });
+
+        // The host waits for this before it pushes events again: either the frozen page is
+        // answering, or a dropped one has just mounted.
+        const offResume = Native.on((message) => {
+            if (message.type === "app.resume")
+                window.setTimeout(() => Native.send({type: "app.ready"}), 200);
+        });
+
+        return () => {
+            offUpdate();
+            offNavigate();
+            offResume();
+        };
     }, []);
 
     useEffect(() => onUpdateProgress((progress) => {
