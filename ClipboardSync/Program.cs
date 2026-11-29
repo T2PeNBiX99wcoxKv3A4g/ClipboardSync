@@ -28,6 +28,12 @@ internal static class Program
         // The bridge serializes through this context; it has to know it before the interface speaks.
         NativeBridge.Initialize(AppJsonContext.Default);
 
+        // The browser is the slowest part of a launch, so its environment starts before anything
+        // else and runs while the settings, the translations and the services are loaded below.
+        // The profile has to be settled (and an old build's cache dropped) first.
+        WindowManager.PrepareWebViewData();
+        PrewarmBrowser();
+
         // Discover the translation files first: settings normalization maps a stored locale to one of them.
         Localization.Initialize(typeof(Program).Assembly, "ClipboardSync.Resources.i18n.",
             () => SettingsService.Instance.Language);
@@ -145,6 +151,34 @@ internal static class Program
         {
             Logging.Shutdown();
         }
+    }
+
+    /// <summary>
+    ///     Starts the browser environment before a window exists, so its startup overlaps with the
+    ///     rest of the app's initialization. The profile and the scheme list have to be the ones the
+    ///     window will use, or WebView2 starts a second environment instead of reusing this one.
+    /// </summary>
+    private static void PrewarmBrowser()
+    {
+        // The environment is keyed by its options, so these have to be exactly the window's. A dev
+        // build loads its page from Vite and registers no scheme, so it must not ask for one here.
+#if DEBUG
+        string[] schemes = [];
+#else
+        string[] schemes = [WindowManager.AppScheme];
+#endif
+
+        var warmed = Try.Run(() => PhotinoWindow.Prewarm(new PhotinoPrewarmOptions
+        {
+            TemporaryFilesPath = WindowManager.WebViewDataPath,
+            CustomSchemes = schemes
+        })).GetOrElse(ex =>
+        {
+            Log.Debug(ex, "The browser environment was not prewarmed");
+            return false;
+        });
+
+        Log.Information("Browser prewarmed: {Warmed}", warmed);
     }
 
     /// <summary>

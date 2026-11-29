@@ -19,7 +19,7 @@ internal partial class WindowManager
     ///     Per-app web view data folder. On Windows, Photino defaults to a WebView2 folder shared by
     ///     every Photino app, which breaks when another app holds it, so keep ours separate.
     /// </summary>
-    private static readonly string WebViewDataPath = Path.Combine(Constants.DataDirectory, "webview");
+    internal static string WebViewDataPath { get; } = Path.Combine(Constants.DataDirectory, "webview");
 
     private readonly Lock _gate = new();
 
@@ -66,8 +66,6 @@ internal partial class WindowManager
 
     public void CreateMainWindow()
     {
-        PrepareWebViewData();
-
         var window = new PhotinoWindow()
             // The native layer prints every property setter and message it handles. That is useful
             // while debugging, but it floods the log with JSON payloads in a release build.
@@ -322,9 +320,10 @@ internal partial class WindowManager
 
     /// <summary>
     ///     Drops the web view's data folder when this build is not the one that filled it, so an
-    ///     upgrade never keeps serving the previous interface from the web view cache.
+    ///     upgrade never keeps serving the previous interface from the web view cache. Runs before
+    ///     anything starts the browser: deleting the folder of a live profile is not an option.
     /// </summary>
-    private void PrepareWebViewData()
+    internal static void PrepareWebViewData()
     {
         var marker = Path.Combine(Path.GetDirectoryName(WebViewDataPath)!, "webview.build");
 
@@ -332,12 +331,12 @@ internal partial class WindowManager
         {
             if (File.Exists(marker) && File.ReadAllText(marker) != AppBuild.Token)
             {
-                Log.Information("This is a different build; clearing the web view's cache");
+                Constants.Logger.Information("This is a different build; clearing the web view's cache");
                 if (Directory.Exists(WebViewDataPath))
                     Directory.Delete(WebViewDataPath, true);
             }
 
             File.WriteAllText(marker, AppBuild.Token);
-        }).OnFailure(ex => Log.Warning(ex, "Failed to prepare the web view's data folder"));
+        }).OnFailure(ex => Constants.Logger.Warning(ex, "Failed to prepare the web view's data folder"));
     }
 }

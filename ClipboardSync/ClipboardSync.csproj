@@ -25,7 +25,7 @@
              and the window appearing. It has to stay in the Release group, which is what the
              release workflow packs. -->
         <PublishReadyToRun>true</PublishReadyToRun>
-        <TrimMode>partial</TrimMode>
+        <TrimMode>full</TrimMode>
         <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
     </PropertyGroup>
 
