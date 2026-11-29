@@ -17,9 +17,10 @@ internal partial class WindowManager
 {
     /// <summary>
     ///     Per-app web view data folder. On Windows, Photino defaults to a WebView2 folder shared by
-    ///     every Photino app, which breaks when another app holds it, so keep ours separate.
+    ///     every Photino app, which breaks when another app holds it, so keep ours separate. It is
+    ///     prepared once, before any window exists, so the browser can be warmed for the same folder.
     /// </summary>
-    internal static string WebViewDataPath { get; } = Path.Combine(Constants.DataDirectory, "webview");
+    internal static string WebViewDataPath { get; set; } = Path.Combine(Constants.DataDirectory, "webview");
 
     private readonly Lock _gate = new();
 
@@ -316,27 +317,5 @@ internal partial class WindowManager
         // Minimising leaves the window in the taskbar; hiding it outright does not.
         if (OperatingSystem.IsLinux() && !LinuxGtk.Hide(window.WindowHandle))
             window.SetMinimized(true);
-    }
-
-    /// <summary>
-    ///     Drops the web view's data folder when this build is not the one that filled it, so an
-    ///     upgrade never keeps serving the previous interface from the web view cache. Runs before
-    ///     anything starts the browser: deleting the folder of a live profile is not an option.
-    /// </summary>
-    internal static void PrepareWebViewData()
-    {
-        var marker = Path.Combine(Path.GetDirectoryName(WebViewDataPath)!, "webview.build");
-
-        Try.Run(() =>
-        {
-            if (File.Exists(marker) && File.ReadAllText(marker) != AppBuild.Token)
-            {
-                Constants.Logger.Information("This is a different build; clearing the web view's cache");
-                if (Directory.Exists(WebViewDataPath))
-                    Directory.Delete(WebViewDataPath, true);
-            }
-
-            File.WriteAllText(marker, AppBuild.Token);
-        }).OnFailure(ex => Constants.Logger.Warning(ex, "Failed to prepare the web view's data folder"));
     }
 }

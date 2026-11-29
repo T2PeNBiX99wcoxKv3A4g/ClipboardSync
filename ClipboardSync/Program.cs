@@ -4,6 +4,7 @@ using ClipboardSync.Security;
 using ClipboardSync.Services;
 using Photino.NET;
 using PhotinoNetUtils;
+using PhotinoNetUtils.Hosting;
 using PhotinoNetUtils.Localization;
 using PhotinoNetUtils.Messaging;
 using PhotinoNetUtils.Platform;
@@ -78,7 +79,8 @@ internal static class Program
             // while everything below is set up. It has to wait until this process is known to be the
             // one that will show a window: a forwarded launch, a `--identity` query and the Linux
             // program name all come first, and none of them may start a browser.
-            WindowManager.PrepareWebViewData();
+            WindowManager.WebViewDataPath =
+                WebViewCache.Prepare(Constants.DataDirectory, AppBuild.Token);
             PrewarmBrowser();
 
             // One local server for the debug build only: Vite serves the page and forwards the data
