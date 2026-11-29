@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.16.2](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.16.1..v0.16.2) - 2026-11-29
+
+### ⚡ Performance
+
+- Suspend the hidden page after a minute instead of five - ([526b1e3](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/526b1e324f7cb381e4c4beec1279ad972d00624d))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(libs)* Update the shared library and bridge to 0.52.0 - ([98cdc58](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/98cdc582e82aaa7d7335c7cf6fd89c01ab886571))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([31dc2fe](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/31dc2feb53cfa72ea9f0771ffce4b8e15dc9b9a5))
+
+### Build
+
+- Update the native library from the v0.1.1 release - ([2680a30](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/2680a30fb1660acda3f6858fbde4fdc9caac48b8))
+- Copy the current Photino libraries into Libs - ([a2baabe](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/a2baabea38d7249973bf76c83191e72e30de05e0))
+
+
 ## [0.16.1](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.16.0..v0.16.1) - 2026-11-29
 
 ### 🐛 Bug Fixes
