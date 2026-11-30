@@ -31,6 +31,7 @@ jobs:
       project_path: './ClipboardSync/ClipboardSync.csproj'
       filename: 'ClipboardSync'
       runtimes: '["win-x64", "linux-x64"]'
+      nuget_feed_owner: ${{ github.repository_owner }}
       version_file_path: './ClipboardSync/ClipboardSync.csproj'
       msi_script: 'installer/windows/build-msi.ps1'
       rpm_script: 'installer/linux/build-rpm.sh'
