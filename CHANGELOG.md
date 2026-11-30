@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.17.0](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.16.8..v0.17.0) - 2026-11-30
+
+### ⛰️  Features
+
+- Keep devtools and browser shortcuts out of release builds - ([3dd416c](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/3dd416cfef16d36f4ce6850d8d2fe2b9ba00a9bb))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([b92f299](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/b92f2997d31f0187d3c931127f4f9bdca41d2f3b))
+
+
 ## [0.16.8](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.16.7..v0.16.8) - 2026-11-30
 
 ### Build
