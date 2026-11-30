@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.16.8](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.16.7..v0.16.8) - 2026-11-30
+
+### Build
+
+- *(site)* Import the renamed site package - ([53c290f](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/53c290f221b24adb69227acba56951614a5fc51d))
+
+
+## [0.16.7](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.16.6..v0.16.7) - 2026-11-30
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([d43c8b3](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/d43c8b304125d0634a6b0b4238882dd620c337a1))
+
+
 ## [0.16.6](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.16.5..v0.16.6) - 2026-11-30
 
 ### ⚙️ Miscellaneous Tasks
