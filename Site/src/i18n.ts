@@ -1,4 +1,4 @@
-import type {SiteCopy, SiteLanguage} from "@photino-net-utils/site";
+import type {SiteCopy, SiteLanguage} from "@t2penbix99wcoxkv3a4g/photino-net-utils-site";
 import en from "./i18n/en.json";
 import ja from "./i18n/ja.json";
 import zhCN from "./i18n/zh-CN.json";

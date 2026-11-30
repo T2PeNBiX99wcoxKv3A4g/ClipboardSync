@@ -6,5 +6,5 @@ export default defineConfig({
     plugins: [react()],
     base: "./",
     // The shared package ships its sources; pre-bundling them would freeze a stale copy.
-    optimizeDeps: {exclude: ["@photino-net-utils/site"]}
+    optimizeDeps: {exclude: ["@t2penbix99wcoxkv3a4g/photino-net-utils-site"]}
 });
