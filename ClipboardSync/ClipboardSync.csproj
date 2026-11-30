@@ -68,7 +68,7 @@
     <PropertyGroup>
         <!-- The TypeScript generator travels in PhotinoNETUtils, under tools/; the package path
              property is filled in by restore, so no version is written here. -->
-        <SettingsCodeGenPath>$(PkgPhotinoNETUtils)\tools\net11.0\any\PhotinoNETUtils.CodeGen.dll</SettingsCodeGenPath>
+        <SettingsCodeGenPath>$(PkgPhotino_NET_Utils)\tools\net11.0\any\PhotinoNETUtils.CodeGen.dll</SettingsCodeGenPath>
         <SettingsTypeScriptPath>$(MSBuildProjectDirectory)\UserInterface\src\api\settings.generated.ts</SettingsTypeScriptPath>
         <SettingsSchemaPath>$(MSBuildProjectDirectory)\UserInterface\src\api\settings.schema.json</SettingsSchemaPath>
         <LocalizationKeysPath>$(MSBuildProjectDirectory)\UserInterface\src\api\i18n.generated.ts</LocalizationKeysPath>
@@ -95,7 +95,7 @@
     </Target>
 
     <ItemGroup>
-        <PackageReference Include="PhotinoNETUtils" Version="0.54.1" GeneratePathProperty="true" />
+        <PackageReference Include="Photino.NET.Utils" Version="0.54.2" GeneratePathProperty="true" />
     </ItemGroup>
 
     <ItemGroup>
