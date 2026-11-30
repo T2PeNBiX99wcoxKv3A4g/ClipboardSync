@@ -94,6 +94,10 @@ internal partial class WindowManager
             // Only here so nothing flashes; the window is hidden once the interface has rendered.
             .SetMinimized(!ShowMainWindowOnStartup)
             .SetContextMenuEnabled(false)
+            // A release is an app, not a browser: no developer tools and no browser shortcuts
+            // (F5, Ctrl+R, F12). A debug build keeps both.
+            .SetDevToolsEnabled(Constants.IsDebugMode)
+            .SetBrowserAcceleratorKeysEnabled(Constants.IsDebugMode)
             .RegisterWebMessageReceivedHandler((sender, message) =>
                 _ = NativeBridge.HandleMessageAsync(sender as PhotinoWindow, message))
             .RegisterWindowClosingHandler((_, _) =>
