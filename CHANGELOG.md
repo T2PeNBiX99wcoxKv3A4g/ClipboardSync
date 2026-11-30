@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.16.4](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.16.3..v0.16.4) - 2026-11-30
+
+### ⚙️ Miscellaneous Tasks
+
+- *(libs)* Update the shared library and bridge to 0.52.1 - ([b1cb9b7](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/b1cb9b766549d750c3ba42392ad49ae3476385ae))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([bc5025a](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/bc5025a3788577239f69e37f7eb7cb9f406aae83))
+
+
 ## [0.16.3](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.16.2..v0.16.3) - 2026-11-29
 
 ### 🚜 Refactor
