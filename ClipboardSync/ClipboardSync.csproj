@@ -48,15 +48,13 @@
         <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" />
         <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" Version="11.0.0" />
         <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
-        <!-- Photino.NET comes from Libs, the fork the app is developed against: it has the tray,
-             notifications, the window commands and the scheme resource handler this app uses. The
-             nuget.org package of the same name is a different build and is not a substitute. -->
-        <Reference Include="Photino.NET">
-            <HintPath>Libs\Photino.NET.dll</HintPath>
-        </Reference>
+        <!-- Photino.NET.Rs is this fork's managed package: it has the tray, notifications, the window
+             commands and the scheme resource handler this app uses. The nuget.org package of the same
+             name is a different build and is not a substitute. -->
+        <PackageReference Include="Photino.NET.Rs" Version="4.2.0" />
         <PackageReference Include="System.Drawing.Common" Version="11.0.0" />
-        <!-- PhotinoNETUtils is referenced as a DLL, so its own dependencies have to be listed here.
-             Its shell links go through Photino.NET's native shortcut API, which needs no package. -->
+        <!-- PhotinoNETUtils brings its own dependencies; its shell links go through Photino.NET's
+             native shortcut API. -->
         <PackageReference Include="Serilog" Version="4.4.0" />
         <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
         <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
@@ -64,15 +62,13 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Analyzer Include="Libs\PhotinoNETUtils.Generators.dll" />
         <AdditionalFiles Include="Resources\i18n\*.jsonc" />
     </ItemGroup>
 
     <PropertyGroup>
-        <!-- One executable per platform under Libs/CodeGen/<rid>; the host RID picks the right one.
-             Framework-dependent single-file: a Windows machine can cross-publish the Linux build. -->
-        <SettingsCodeGenPath>$(MSBuildProjectDirectory)\Libs\CodeGen\$(NETCoreSdkRuntimeIdentifier)\PhotinoNETUtils.CodeGen</SettingsCodeGenPath>
-        <SettingsCodeGenPath Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(SettingsCodeGenPath).exe</SettingsCodeGenPath>
+        <!-- The TypeScript generator travels in PhotinoNETUtils, under tools/; the package path
+             property is filled in by restore, so no version is written here. -->
+        <SettingsCodeGenPath>$(PkgPhotinoNETUtils)\tools\net11.0\any\PhotinoNETUtils.CodeGen.dll</SettingsCodeGenPath>
         <SettingsTypeScriptPath>$(MSBuildProjectDirectory)\UserInterface\src\api\settings.generated.ts</SettingsTypeScriptPath>
         <SettingsSchemaPath>$(MSBuildProjectDirectory)\UserInterface\src\api\settings.schema.json</SettingsSchemaPath>
         <LocalizationKeysPath>$(MSBuildProjectDirectory)\UserInterface\src\api\i18n.generated.ts</LocalizationKeysPath>
@@ -85,7 +81,7 @@
             Condition="Exists('$(SettingsCodeGenPath)')"
             Inputs="$(TranslationFile);$(SettingsCodeGenPath)"
             Outputs="$(LocalizationKeysPath)">
-        <Exec Command="&quot;$(SettingsCodeGenPath)&quot; --i18n &quot;$(TranslationFile)&quot; --i18n-out &quot;$(LocalizationKeysPath)&quot;"/>
+        <Exec Command="dotnet &quot;$(SettingsCodeGenPath)&quot; --i18n &quot;$(TranslationFile)&quot; --i18n-out &quot;$(LocalizationKeysPath)&quot;"/>
     </Target>
 
     <!-- The settings come from the compiled model: the compiler has already resolved #if, partial
@@ -95,59 +91,17 @@
             Condition="Exists('$(SettingsCodeGenPath)')"
             Inputs="@(IntermediateAssembly);$(SettingsCodeGenPath)"
             Outputs="$(SettingsTypeScriptPath);$(SettingsSchemaPath)">
-        <Exec Command="&quot;$(SettingsCodeGenPath)&quot; --assembly &quot;@(IntermediateAssembly)&quot; --out &quot;$(SettingsTypeScriptPath)&quot; --schema &quot;$(SettingsSchemaPath)&quot;"/>
+        <Exec Command="dotnet &quot;$(SettingsCodeGenPath)&quot; --assembly &quot;@(IntermediateAssembly)&quot; --out &quot;$(SettingsTypeScriptPath)&quot; --schema &quot;$(SettingsSchemaPath)&quot;"/>
     </Target>
 
     <ItemGroup>
-        <Reference Include="PhotinoNETUtils">
-            <HintPath>Libs\PhotinoNETUtils.dll</HintPath>
-            <Private>true</Private>
-        </Reference>
+        <PackageReference Include="PhotinoNETUtils" Version="0.54.1" GeneratePathProperty="true" />
     </ItemGroup>
 
     <ItemGroup>
         <EmbeddedResource Include="Resources\**" />
     </ItemGroup>
 
-
-    <!-- The native library comes from Libs beside the project. It is listed as a publish item so the
-         single-file bundle carries it; IncludeNativeLibrariesForSelfExtract unpacks it at startup and
-         nothing is left beside the executable. The build copy below puts a file next to a build that
-         is not bundled (Debug, dotnet run). -->
-    <ItemGroup>
-        <None Include="Libs\Photino.Native.dll"
-              Condition="'$(RuntimeIdentifier)' == 'win-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))"
-              Link="Photino.Native.dll"
-              CopyToPublishDirectory="PreserveNewest"/>
-        <None Include="Libs\Photino.Native.so"
-              Condition="'$(RuntimeIdentifier)' == 'linux-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Linux')))"
-              Link="Photino.Native.so"
-              CopyToPublishDirectory="PreserveNewest"/>
-    </ItemGroup>
-
-    <ItemGroup>
-        <PhotinoNativeLibrary Include="Libs\Photino.Native.dll"
-                              Condition="'$(RuntimeIdentifier)' == 'win-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))"/>
-        <PhotinoNativeLibrary Include="Libs\Photino.Native.so"
-                              Condition="'$(RuntimeIdentifier)' == 'linux-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Linux')))"/>
-        <!-- macOS is not a target this app starts on yet (Program refuses it), but the library is
-             kept beside the other two so a checkout is not missing one platform. -->
-        <PhotinoNativeLibrary Include="Libs\Photino.Native.dylib"
-                              Condition="'$(RuntimeIdentifier)' == 'osx-x64' Or '$(RuntimeIdentifier)' == 'osx-arm64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('OSX')))"/>
-    </ItemGroup>
-
-    <Target Name="CopyPhotinoNativeOnBuild" AfterTargets="Build" Condition="'@(PhotinoNativeLibrary)' != ''">
-        <Copy SourceFiles="@(PhotinoNativeLibrary)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true"/>
-    </Target>
-
-    <!-- PublishSingleFile decides what goes into the bundle by AssetType. A file whose extension it
-         does not know (.so, .dylib) stays beside the executable unless it is marked as a native
-         library; the Windows .dll happens to be bundled either way, so both are marked. -->
-    <Target Name="MarkPhotinoNativeForBundle" BeforeTargets="_ComputeFilesToBundle">
-        <ItemGroup>
-            <ResolvedFileToPublish Update="@(ResolvedFileToPublish)"
-                                   Condition="'%(Filename)%(Extension)' == 'Photino.Native.so' or '%(Filename)%(Extension)' == 'Photino.Native.dylib' or '%(Filename)%(Extension)' == 'Photino.Native.dll'"
-                                   AssetType="native"/>
-        </ItemGroup>
-    </Target>
+    <!-- Photino.Native.Rs carries runtimes/<rid>/native/, and NuGet submits those as native publish
+         items, so the single-file bundler takes them without a target here. -->
 </Project>
