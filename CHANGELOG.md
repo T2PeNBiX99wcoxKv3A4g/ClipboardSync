@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.16.6](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.16.5..v0.16.6) - 2026-11-30
+
+### ⚙️ Miscellaneous Tasks
+
+- Grant the workflows read access to GitHub Packages - ([99b24ce](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/99b24cefcc625294ada2a67b595fc4a5ed16fe7d))
+- Authenticate the feed for the release build - ([0768ead](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/0768ead765945133b005244e0de580e3c2294f6a))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([4507437](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/45074375f32056c5c96a9d3b02129ba28f1609bc))
+
+### Build
+
+- Take Photino from the packages instead of Libs - ([4d71d74](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/4d71d746b2bcf5be6bb9c4a4f35af379a1b8f9ad))
+
+
 ## [0.16.5](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.16.4..v0.16.5) - 2026-11-30
 
 ### Action
