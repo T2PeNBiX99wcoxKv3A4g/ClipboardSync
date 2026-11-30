@@ -1,5 +1,5 @@
 import styled from "styled-components";
-import {useTranslation, useWindowDrag} from "@photino-net-utils/bridge";
+import {useTranslation, useWindowDrag} from "@t2penbix99wcoxkv3a4g/photino-net-utils";
 import {BrandMark} from "./Brand";
 import {useWindowControls} from "../hooks/window";
 

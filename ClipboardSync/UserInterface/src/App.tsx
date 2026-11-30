@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import styled, {keyframes} from "styled-components";
-import {Native, ResizeHandles, type LocalizationKey, type ThemeMode, useTheme, useTranslation} from "@photino-net-utils/bridge";
+import {Native, ResizeHandles, type LocalizationKey, type ThemeMode, useTheme, useTranslation} from "@t2penbix99wcoxkv3a4g/photino-net-utils";
 import {type AppInfo, cancelUpdateDownload, getAppInfo, getUpdateStatus, installUpdate, type UpdateCheck, onUpdateChangelog, onUpdateProgress, type UpdateProgress, startUpdateDownload} from "./api/system";
 import {getSettings, onSettingsChanged} from "./api/settings";
 import {type ClipboardItem, copyFiles, copyImage, copyText} from "./api/peer";

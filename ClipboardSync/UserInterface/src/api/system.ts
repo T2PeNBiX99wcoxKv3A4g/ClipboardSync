@@ -1,4 +1,4 @@
-import {type UpdateChangelog, type UpdateProgress} from "@photino-net-utils/bridge";
+import {type UpdateChangelog, type UpdateProgress} from "@t2penbix99wcoxkv3a4g/photino-net-utils";
 import {onPushedEvent} from "./events";
 
 export {
@@ -12,7 +12,7 @@ export {
     setStartup,
     startupStatus,
     startUpdateDownload,
-} from "@photino-net-utils/bridge";
+} from "@t2penbix99wcoxkv3a4g/photino-net-utils";
 
 export type {
     AppInfo,
@@ -22,7 +22,7 @@ export type {
     UpdateCheck,
     UpdatePhase,
     UpdateProgress,
-} from "@photino-net-utils/bridge";
+} from "@t2penbix99wcoxkv3a4g/photino-net-utils";
 
 /** Download progress; the host pings and the body is read back with the rest of the app's data. */
 export function onUpdateProgress(handler: (progress: UpdateProgress) => void): () => void {

@@ -1,5 +1,5 @@
 import styled, {css} from "styled-components";
-import {type LocalizationKey, useTranslation} from "@photino-net-utils/bridge";
+import {type LocalizationKey, useTranslation} from "@t2penbix99wcoxkv3a4g/photino-net-utils";
 import type {Page} from "../pages";
 import {DevicesIcon, SlidersIcon} from "./Icons";
 

@@ -1,6 +1,6 @@
 import {lazy, Suspense, useEffect, useRef, useState} from "react";
 import styled, {css, keyframes} from "styled-components";
-import {type LocalizationKey, useTranslation} from "@photino-net-utils/bridge";
+import {type LocalizationKey, useTranslation} from "@t2penbix99wcoxkv3a4g/photino-net-utils";
 import {
     type AppInfo,
     checkForUpdates,

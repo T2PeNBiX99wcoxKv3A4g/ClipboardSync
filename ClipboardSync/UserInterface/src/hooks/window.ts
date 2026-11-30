@@ -1,5 +1,5 @@
 import {useEffect, useState} from "react";
-import {Native} from "@photino-net-utils/bridge";
+import {Native} from "@t2penbix99wcoxkv3a4g/photino-net-utils";
 import {getAppInfo} from "../api/system";
 import {onPushedEvent} from "../api/events";
 

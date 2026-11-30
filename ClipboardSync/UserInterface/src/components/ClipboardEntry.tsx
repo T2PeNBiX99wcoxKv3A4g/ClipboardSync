@@ -1,6 +1,6 @@
 import styled from "styled-components";
 import {useEffect, useState} from "react";
-import {type LocalizationKey, useLocale, useTranslation} from "@photino-net-utils/bridge";
+import {type LocalizationKey, useLocale, useTranslation} from "@t2penbix99wcoxkv3a4g/photino-net-utils";
 import {type ClipboardItem, type ClipboardKind, getImagePreview, type TransferStatus} from "../api/peer";
 import {formatSize, relativeTime} from "../utils/format";
 import {

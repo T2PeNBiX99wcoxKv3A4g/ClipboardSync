@@ -1,6 +1,6 @@
 import {useEffect} from "react";
 import styled from "styled-components";
-import {useTranslation} from "@photino-net-utils/bridge";
+import {useTranslation} from "@t2penbix99wcoxkv3a4g/photino-net-utils";
 import {ATTRIBUTIONS} from "../data/attributions";
 import {XIcon} from "./Icons";
 import {AttributionBrowser} from "./AttributionBrowser";

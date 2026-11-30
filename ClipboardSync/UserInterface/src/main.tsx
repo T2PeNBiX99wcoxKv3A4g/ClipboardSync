@@ -1,6 +1,6 @@
 import {StrictMode} from "react";
 import {createRoot} from "react-dom/client";
-import {LocalizationProvider} from "@photino-net-utils/bridge";
+import {LocalizationProvider} from "@t2penbix99wcoxkv3a4g/photino-net-utils";
 import "./globals.scss";
 import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-500.css";

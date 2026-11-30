@@ -1,4 +1,4 @@
-import {type NativeMessage, Native} from "@photino-net-utils/bridge";
+import {type NativeMessage, Native} from "@t2penbix99wcoxkv3a4g/photino-net-utils";
 
 /** The body `app.pull` answers with: the event's type and its newest payload. */
 interface PulledEvent<T> {

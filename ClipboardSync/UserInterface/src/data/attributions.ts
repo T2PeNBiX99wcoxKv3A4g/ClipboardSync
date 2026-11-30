@@ -213,7 +213,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.`,
     },
     {
-        name: "@photino-net-utils/bridge",
+        name: "@t2penbix99wcoxkv3a4g/photino-net-utils",
         version: "0.30.1",
         license: "MIT",
         text: `MIT License
