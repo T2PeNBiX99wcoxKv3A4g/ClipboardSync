@@ -11,6 +11,7 @@ on:
       - ".github/workflows/site.yml"
 
 permissions:
+  packages: read
   contents: read
   pages: write
   id-token: write
@@ -24,6 +25,7 @@ jobs:
     uses: T2PeNBiX99wcoxKv3A4g/Release-Workflows/.github/workflows/web_pages.yml@main
     with:
       working_directory: Site
+      npm_packages_owner: ${{ github.repository_owner }}
       # No lockfile is committed, so `npm install` and no dependency cache.
       install_command: npm install
       cache_dependency_path: ''
