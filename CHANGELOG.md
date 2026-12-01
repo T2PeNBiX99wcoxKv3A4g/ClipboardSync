@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.17.2](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.17.1..v0.17.2) - 2026-12-01
+
+### ⚙️ Miscellaneous Tasks
+
+- Let NuGet float the package versions - ([c06c09f](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/c06c09fde0c5482f0ed16d36424a78175aec92ec))
+- Update packages and move to the new window APIs - ([bcdd145](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/bcdd14526d46c76476ba1b7ccdd4f85e5b516530))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([571dafa](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/571dafaa67ce249af13143334bfdac70e5c9c571))
+
+### Build
+
+- *(site)* Follow the reader's light or dark setting - ([dc95c8f](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/dc95c8fe5619a587237c60210b6daa128411269a))
+- *(site)* Name the changelog page in each language - ([8e89688](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/8e89688c4e6fb212f110a8a5c6dc0e874eb78660))
+- *(site)* Translate the licence line in the footer - ([216ee22](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/216ee22b462f6a407ea1cc6d27ab56848a4066e0))
+- *(site)* Follow Pressroom 0.2 and one footer - ([391dd29](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/391dd290d6c5b2650b1ea7549ee626882a42e6ed))
+
+
 ## [0.17.1](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.17.0..v0.17.1) - 2026-12-01
 
 ### Action
