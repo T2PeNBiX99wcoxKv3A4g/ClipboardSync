@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.17.5](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.17.4..v0.17.5) - 2026-12-01
+
+### ⚙️ Miscellaneous Tasks
+
+- Fix the pre-release workflow and keep the stable package range - ([12ee784](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/12ee784e45fc09c7551c7c0f2ed3a6337e7775f0))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([c293481](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/c29348188a7b1ce22ad7eb66d1e2ae47e851a1a0))
+
+
 ## [0.17.4](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.17.3..v0.17.4) - 2026-12-01
 
 ### 🐛 Bug Fixes
