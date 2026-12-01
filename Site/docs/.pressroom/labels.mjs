@@ -7,7 +7,7 @@ export const labels = {
         language: "English",
         nav: {
             home: "Home",
-            docs: "Docs",
+            docs: "Documentation",
             version: "Version"
         },
         docs: {
@@ -16,7 +16,8 @@ export const labels = {
             history: "History"
         },
         footer: {
-            message: "ClipboardSync is under the MIT license."
+            message: "Released under the MIT License.",
+            copyright: "Copyright © 2026-present yukiyosanako / ゆきよさなこ"
         },
         theme: {
             outline: "On this page",
@@ -25,6 +26,7 @@ export const labels = {
             next: "Next",
             lastUpdated: "Last updated",
             editLink: "Edit this page",
+            feedback: "Found a mistake? Open an issue",
             search: "Search",
             searchPlaceholder: "Search the documentation",
             noResults: "No results",
@@ -132,7 +134,8 @@ export const labels = {
             history: "更新履歴"
         },
         footer: {
-            message: "ClipboardSync は MIT ライセンスです。"
+            message: "Released under the MIT License.",
+            copyright: "Copyright © 2026-present yukiyosanako / ゆきよさなこ"
         },
         theme: {
             outline: "このページ",
@@ -141,6 +144,7 @@ export const labels = {
             next: "次へ",
             lastUpdated: "最終更新",
             editLink: "このページを編集",
+            feedback: "間違いを見つけましたか？Issue を作成",
             search: "検索",
             searchPlaceholder: "ドキュメントを検索",
             noResults: "見つかりませんでした",
@@ -248,7 +252,8 @@ export const labels = {
             history: "更新记录"
         },
         footer: {
-            message: "ClipboardSync 使用 MIT 许可证。"
+            message: "Released under the MIT License.",
+            copyright: "Copyright © 2026-present yukiyosanako / ゆきよさなこ"
         },
         theme: {
             outline: "本页内容",
@@ -257,6 +262,7 @@ export const labels = {
             next: "下一页",
             lastUpdated: "最后更新",
             editLink: "编辑本页",
+            feedback: "发现错误？提交 issue",
             search: "搜索",
             searchPlaceholder: "搜索文档",
             noResults: "没有找到结果",
@@ -364,7 +370,8 @@ export const labels = {
             history: "更新紀錄"
         },
         footer: {
-            message: "ClipboardSync 使用 MIT 授權。"
+            message: "Released under the MIT License.",
+            copyright: "Copyright © 2026-present yukiyosanako / ゆきよさなこ"
         },
         theme: {
             outline: "本頁內容",
@@ -373,6 +380,7 @@ export const labels = {
             next: "下一頁",
             lastUpdated: "最後更新",
             editLink: "編輯本頁",
+            feedback: "發現錯誤？提出 issue",
             search: "搜尋",
             searchPlaceholder: "搜尋文件",
             noResults: "沒有符合的結果",
