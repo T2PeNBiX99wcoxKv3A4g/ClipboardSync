@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.17.5-c3c0a98](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.17.5-69e3305..v0.17.5-c3c0a98) - 2026-12-01
+
+### ⚙️ Miscellaneous Tasks
+
+- Authenticate the feed and build installers in the pre-release - ([c3c0a98](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/c3c0a98599af8a5800e679ffa7b050e2bf367917))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([dc68e7d](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/dc68e7d4883eb7bd656868097049c6777e999e77))
+
+
 ## [0.17.5-69e3305](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.17.4..v0.17.5-69e3305) - 2026-12-01
 
 ### ⚙️ Miscellaneous Tasks
