@@ -15,7 +15,7 @@ export default defineSite(() => ({
     icon: "./icon.svg",
     repository: "https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync",
     defaultLanguage: "en-US",
-    appearance: "dark",
+    appearance: "system",
     search: true,
 
     screenshots: {
