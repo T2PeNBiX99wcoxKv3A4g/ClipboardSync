@@ -29,8 +29,5 @@ jobs:
       version_file_path: './ClipboardSync/ClipboardSync.csproj'
       nuget_feed_owner: ${{ github.repository_owner }}
       prerelease: true
-      msi_script: 'installer/windows/build-msi.ps1'
-      rpm_script: 'installer/linux/build-rpm.sh'
-      deb_script: 'installer/linux/build-deb.sh'
-      arch_script: 'installer/linux/build-arch.sh'
+
     secrets: inherit
