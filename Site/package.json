@@ -1,31 +1,17 @@
 {
   "name": "clipboardsync-site",
-  "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "generate": "node node_modules/@t2penbix99wcoxkv3a4g/photino-net-utils-site/scripts/generate-docs.mjs && node node_modules/@t2penbix99wcoxkv3a4g/photino-net-utils-site/scripts/generate-og.mjs && node node_modules/@t2penbix99wcoxkv3a4g/photino-net-utils-site/scripts/generate-index.mjs",
-    "dev": "npm run generate && vite",
-    "build": "npm run generate && tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "upgrade": "node -e \"require('fs').rmSync('package-lock.json',{force:true})\" && npx npm-check-updates -u"
+    "dev": "pressroom dev docs",
+    "build": "pressroom build docs",
+    "preview": "pressroom preview docs"
   },
   "dependencies": {
-    "@t2penbix99wcoxkv3a4g/photino-net-utils-site": "^0.54.1",
+    "@t2penbix99wcoxkv3a4g/pressroom": "^0.1.0",
     "lucide-react": "^1.71.0",
     "react": "^19",
     "react-dom": "^19",
-    "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1",
-    "simple-icons": "^16.37.0",
-    "styled-components": "^6.6.0"
-  },
-  "devDependencies": {
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "@vitejs/plugin-react": "^6.1.2",
-    "sharp": "^0.35.5",
-    "typescript": "^7",
-    "vite": "^8.3.7"
+    "simple-icons": "^16.37.0"
   }
 }

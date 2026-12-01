@@ -4,7 +4,7 @@
   <p><strong>一度コピーすれば、持っているすべての端末に貼り付け。</strong></p>
   <p>
     <a href="https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/">ウェブサイト</a> ·
-    <a href="https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/#/docs/Getting-Started">ドキュメント</a>
+    <a href="https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/en-US/docs/Getting-Started/">ドキュメント</a>
   </p>
   <p>
     <a href="README.md">English</a> ·
@@ -108,7 +108,7 @@ Web ビューのライブラリがない場合は、起動時に `Unable to load
    双方が鍵を持っていることを証明します。
 3. **何かコピー** します。項目は両方のボードに現れ、相手のクリップボードに反映されます。
 
-詳しい手順は [ドキュメント](https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/#/docs/Getting-Started)
+詳しい手順は [ドキュメント](https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/en-US/docs/Getting-Started/)
 にあります。
 
 ## ビルド

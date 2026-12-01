@@ -1,3 +1,5 @@
-index.html
-src/docs.generated.ts
-src/scripts.generated.ts
+node_modules/
+package-lock.json
+
+docs/.pressroom/dist/
+docs/.pressroom/.cache/

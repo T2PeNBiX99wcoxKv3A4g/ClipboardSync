@@ -1,0 +1,31 @@
+name: Site
+
+# Builds the landing page and the documentation with Pressroom and publishes it to GitHub Pages.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths:
+      - "Site/**"
+      # The changelog page reads this file straight from the repository.
+      - "CHANGELOG.md"
+      - ".github/workflows/pages.yml"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  # The theme is installed from GitHub Packages.
+  packages: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    uses: T2PeNBiX99wcoxkv3A4g/Release-Workflows/.github/workflows/pressroom_pages.yml@main
+    with:
+      working_directory: Site
+    secrets: inherit

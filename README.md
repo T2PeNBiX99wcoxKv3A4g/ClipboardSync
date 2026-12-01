@@ -4,7 +4,7 @@
   <p><strong>Copy once, paste on every device you own.</strong></p>
   <p>
     <a href="https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/">Website</a> ·
-    <a href="https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/#/docs/Getting-Started">Documentation</a>
+    <a href="https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/en-US/docs/Getting-Started/">Documentation</a>
   </p>
   <p>
     <a href="README.ja.md">日本語</a> ·
@@ -114,7 +114,7 @@ To find the package that owns a missing soname, ask your package manager — for
    both sides own it.
 3. **Copy something.** The item appears on both boards and is applied to the other clipboard.
 
-The full guide is in the [documentation](https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/#/docs/Getting-Started).
+The full guide is in the [documentation](https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/en-US/docs/Getting-Started/).
 
 ## Building
 

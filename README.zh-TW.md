@@ -4,7 +4,7 @@
   <p><strong>複製一次，貼到你的每一台裝置。</strong></p>
   <p>
     <a href="https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/">網站</a> ·
-    <a href="https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/#/docs/Getting-Started">文件</a>
+    <a href="https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/en-US/docs/Getting-Started/">文件</a>
   </p>
   <p>
     <a href="README.md">English</a> ·
@@ -99,7 +99,7 @@ libayatana-appindicator3.so.1   （或較舊的 libappindicator3.so.1）
    配對碼。配對會記錄彼此的公開金鑰，並證明雙方確實擁有該金鑰。
 3. **複製內容**。項目會出現在兩邊的看板上，並套用到對方的剪貼簿。
 
-完整指南見 [文件](https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/#/docs/Getting-Started)。
+完整指南見 [文件](https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/en-US/docs/Getting-Started/)。
 
 ## 建置
 

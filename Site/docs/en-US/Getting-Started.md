@@ -20,12 +20,12 @@ runs at a time, so starting it again brings the existing window back.
 ## Pair the first device
 
 Open **Devices → Pair a device**. Pick a device that discovery found, or type an address, then compare the code shown on
-both screens. See [Pairing](Pairing).
+both screens. See [Pairing](./Pairing.md).
 
 ## Copy something
 
 Copy text, a URL, an image, a file or a folder in any application. The item appears on the board under this device, is
-sent to the paired devices, and is applied to their clipboard. See [Syncing](Syncing) for what is shared and what
+sent to the paired devices, and is applied to their clipboard. See [Syncing](./Syncing.md) for what is shared and what
 happens when a device is offline.
 
 ## Where the data lives
@@ -41,6 +41,6 @@ The identity key is what other devices pin when they pair, so keep that folder p
 
 ## Next
 
-- [Pairing](Pairing) — discovery, addresses and the code.
-- [Syncing](Syncing) — the board, transfer states and retries.
-- [Security](Security) — what the encryption covers.
+- [Pairing](./Pairing.md) — discovery, addresses and the code.
+- [Syncing](./Syncing.md) — the board, transfer states and retries.
+- [Security](./Security.md) — what the encryption covers.

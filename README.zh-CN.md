@@ -4,7 +4,7 @@
   <p><strong>复制一次，粘贴到你的每一台设备。</strong></p>
   <p>
     <a href="https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/">网站</a> ·
-    <a href="https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/#/docs/Getting-Started">文档</a>
+    <a href="https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/en-US/docs/Getting-Started/">文档</a>
   </p>
   <p>
     <a href="README.md">English</a> ·
@@ -97,7 +97,7 @@ soname 的软件包，可以询问包管理器，例如 `dnf provides 'libwebkit
    配对码。配对会记录彼此的公开密钥，并证明双方确实拥有该密钥。
 3. **复制内容**。项目会出现在两边的面板上，并应用到对方的剪贴板。
 
-完整指南见 [文档](https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/#/docs/Getting-Started)。
+完整指南见 [文档](https://t2penbix99wcoxkv3a4g.github.io/ClipboardSync/en-US/docs/Getting-Started/)。
 
 ## 构建
 
