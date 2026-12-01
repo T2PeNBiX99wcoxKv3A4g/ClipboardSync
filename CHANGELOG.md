@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.17.5-69e3305](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.17.4..v0.17.5-69e3305) - 2026-12-01
+
+### ⚙️ Miscellaneous Tasks
+
+- Build the pre-release against the tray pre-release packages - ([69e3305](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/69e33059b9d6dec1756cc39952938ee84a3fdb22))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([c293481](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/c29348188a7b1ce22ad7eb66d1e2ae47e851a1a0))
+
+
 ## [0.17.4](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.17.3..v0.17.4) - 2026-12-01
 
 ### 🐛 Bug Fixes
