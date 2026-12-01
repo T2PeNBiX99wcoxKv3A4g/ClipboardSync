@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.17.1](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.17.0..v0.17.1) - 2026-12-01
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([e884bcc](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/e884bccf1f835d1d9eeb9617dcf8c1c036a708d4))
+
+### Build
+
+- *(site)* Rebuild the site with Pressroom - ([54bb752](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/54bb752ff95a20495c6ca945664809967a402e1c))
+
+
 ## [0.17.0](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.16.8..v0.17.0) - 2026-11-30
 
 ### ⛰️  Features
