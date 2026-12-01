@@ -128,8 +128,6 @@ internal partial class WindowManager
         // title bar; this is the same path AntiBot/URLCheck use.
         if (OperatingSystem.IsWindows())
             window.SetChromeless(true, keepFrame: true);
-        else if (OperatingSystem.IsLinux())
-            window.SetTransparent(true);
 
         window.RegisterWindowCreatedHandler((_, _) =>
         {
@@ -143,10 +141,11 @@ internal partial class WindowManager
             {
                 LinuxWindow.UseClientSideFrame(window.WindowHandle);
 
-                // The native layer applied the RGBA visual while it created the window; WebKit still
-                // paints its own background behind the page.
-                DrawsWindowCorners = LinuxGtk.CanBeTransparent
-                                     && LinuxGtk.MakeWebViewTransparent(window.WindowHandle);
+                // GTK only accepts the RGBA visual while the window is being realised, so the check
+                // and the visual have to run after the native window exists.
+#pragma warning disable CS0618 // Replaced by Photino's creation-time transparency, which is too early here.
+                DrawsWindowCorners = LinuxWindow.EnableTransparency(window.WindowHandle);
+#pragma warning restore CS0618
             }
 
             // Hiding a window while its web view is still starting leaves it blank, so it stays
