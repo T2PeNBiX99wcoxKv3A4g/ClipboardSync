@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.17.6](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.17.5..v0.17.6) - 2026-12-01
+
+### ⚙️ Miscellaneous Tasks
+
+- Rebuild against Photino.NET 4.4.5 - ([7746158](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/77461587b96d4718e480e0cd49b6f685ec47a0a3))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([89848f8](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/89848f851a2da129a8e226d783fe177ad6e2227d))
+
+
 ## [0.17.5](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.17.4..v0.17.5) - 2026-12-01
 
 ### ⚙️ Miscellaneous Tasks
