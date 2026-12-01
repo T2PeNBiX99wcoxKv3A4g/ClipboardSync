@@ -51,7 +51,7 @@
         <!-- Photino.NET.Rs is this fork's managed package: it has the tray, notifications, the window
              commands and the scheme resource handler this app uses. The nuget.org package of the same
              name is a different build and is not a substitute. -->
-        <PackageReference Include="Photino.NET.Rs" Version="4.*" />
+        <PackageReference Include="Photino.NET.Rs" Version="4.4.4-88b4d38" />
         <PackageReference Include="System.Drawing.Common" Version="11.*" />
         <!-- PhotinoNETUtils brings its own dependencies; its shell links go through Photino.NET's
              native shortcut API. -->
