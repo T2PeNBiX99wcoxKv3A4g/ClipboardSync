@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.17.4](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.17.3..v0.17.4) - 2026-12-01
+
+### 🐛 Bug Fixes
+
+- *(linux)* Apply the window transparency after GTK realised the window - ([e5d6f37](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/e5d6f37ad0bba6a3ff57e8306e6882c2c7d2ae7c))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([805bdb2](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/805bdb2379f5997147b0cb1507026c46fb60d7fc))
+
+
 ## [0.17.3](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.17.2..v0.17.3) - 2026-12-01
 
 ### Action
