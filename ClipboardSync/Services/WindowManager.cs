@@ -126,12 +126,15 @@ internal partial class WindowManager
         // Windows keeps its native frame and only drops the non-client area, because the interface
         // draws the title bar. On Linux the GTK client-side frame is replaced by the interface's own
         // title bar; this is the same path AntiBot/URLCheck use.
+        if (OperatingSystem.IsWindows())
+            window.SetChromeless(true, keepFrame: true);
+        else if (OperatingSystem.IsLinux())
+            window.SetTransparent(true);
+
         window.RegisterWindowCreatedHandler((_, _) =>
         {
             if (OperatingSystem.IsWindows())
             {
-                WindowFrame.RemoveTitleBar(window.WindowHandle);
-
                 // Photino drops a Start Menu shortcut for the toast registration and never revisits
                 // it, so a build that moved or changed its icon would keep the old one.
                 StartMenuShortcut.Refresh(Constants.WindowTitle);
@@ -139,7 +142,11 @@ internal partial class WindowManager
             else if (OperatingSystem.IsLinux())
             {
                 LinuxWindow.UseClientSideFrame(window.WindowHandle);
-                DrawsWindowCorners = LinuxWindow.EnableTransparency(window.WindowHandle);
+
+                // The native layer applied the RGBA visual while it created the window; WebKit still
+                // paints its own background behind the page.
+                DrawsWindowCorners = LinuxGtk.CanBeTransparent
+                                     && LinuxGtk.MakeWebViewTransparent(window.WindowHandle);
             }
 
             // Hiding a window while its web view is still starting leaves it blank, so it stays

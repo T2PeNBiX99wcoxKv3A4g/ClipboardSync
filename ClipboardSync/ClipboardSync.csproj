@@ -51,11 +51,15 @@
         <!-- Photino.NET.Rs is this fork's managed package: it has the tray, notifications, the window
              commands and the scheme resource handler this app uses. The nuget.org package of the same
              name is a different build and is not a substitute. -->
-        <PackageReference Include="Photino.NET.Rs" Version="4.2.0" />
+        <!-- Photino.NET.Rs 4.4.0 still names Photino.Native.Rs 0.4.2, whose window record is 440 bytes;
+             the managed 4.4.0 layout and its ABI check expect 456. The newer native release has to be
+             selected explicitly until the managed package names it. -->
+        <PackageReference Include="Photino.Native.Rs" Version="0.5.2" />
+        <PackageReference Include="Photino.NET.Rs" Version="4.4.0" />
         <PackageReference Include="System.Drawing.Common" Version="11.0.0" />
         <!-- PhotinoNETUtils brings its own dependencies; its shell links go through Photino.NET's
              native shortcut API. -->
-        <PackageReference Include="Serilog" Version="4.4.0" />
+        <PackageReference Include="Serilog" Version="4.4.1" />
         <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
         <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
         <PackageReference Include="Tomlyn" Version="2.11.1" />
@@ -95,7 +99,7 @@
     </Target>
 
     <ItemGroup>
-        <PackageReference Include="Photino.NET.Utils" Version="0.54.2" GeneratePathProperty="true" />
+        <PackageReference Include="Photino.NET.Utils" Version="0.54.5" GeneratePathProperty="true" />
     </ItemGroup>
 
     <ItemGroup>
