@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.17.8](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.17.7..v0.17.8) - 2026-12-02
+
+### 🐛 Bug Fixes
+
+- *(update)* Draw the download bar from the reported percentage - ([e33e352](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/e33e35267e95b726f27f84a7f6faf500ae043d3f))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([3ee5ca0](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/3ee5ca0c12e9717128849910be9375deecf0ec10))
+
+
 ## [0.17.7](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.17.6..v0.17.7) - 2026-12-02
 
 ### ⚙️ Miscellaneous Tasks
