@@ -28,4 +28,7 @@ jobs:
     uses: T2PeNBiX99wcoxkv3A4g/Release-Workflows/.github/workflows/pressroom_pages.yml@main
     with:
       working_directory: Site
+      # `lastUpdated: true` in the site config reads each page's last commit date, and a shallow
+      # checkout would leave most pages without one.
+      fetch_depth: 0
     secrets: inherit
