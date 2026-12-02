@@ -52,7 +52,7 @@
              commands and the scheme resource handler this app uses. The nuget.org package of the same
              name is a different build and is not a substitute. -->
         <PackageReference Include="Photino.NET.Rs" Version="4.*" />
-        <!-- The 4.4.5 packages carry the Linux callback string fixes. -->
+        <!-- The 4.4.6 packages carry native 0.5.4, which drops the title bar of a chromeless window. -->
         <PackageReference Include="System.Drawing.Common" Version="11.*" />
         <!-- PhotinoNETUtils brings its own dependencies; its shell links go through Photino.NET's
              native shortcut API. -->
