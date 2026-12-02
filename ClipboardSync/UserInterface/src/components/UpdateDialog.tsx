@@ -1,5 +1,5 @@
 import type {MouseEvent} from "react";
-import styled, {keyframes} from "styled-components";
+import styled, {css, keyframes} from "styled-components";
 import {Markdown, openUrl, useTranslation} from "@t2penbix99wcoxkv3a4g/photino-net-utils";
 import type {UpdateProgress} from "../api/system";
 
@@ -29,7 +29,6 @@ export function UpdateDialog({progress, changelog, error, onCancel, onClose}: Up
         : phase === "downloading" && progress && progress.percent >= 0
             ? progress.percent
             : null;
-    const indeterminate = downloading && percent === null;
 
     const openLink = (event: MouseEvent<HTMLDivElement>) => {
         const anchor = (event.target as HTMLElement).closest("a");
@@ -72,8 +71,7 @@ export function UpdateDialog({progress, changelog, error, onCancel, onClose}: Up
                             role="progressbar"
                         >
                             <Fill
-                                $indeterminate={indeterminate}
-                                style={percent === null ? undefined : {width: `${percent}%`}}
+                                $percent={percent}
                             />
                         </Track>
                         <Meta>
@@ -190,15 +188,27 @@ const Track = styled.div`
     box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
 `;
 
-const Fill = styled.div<{ $indeterminate: boolean }>`
+/**
+ * The fill of the bar. The sweep of an unknown percentage and the measured width are two separate
+ * style branches: the sweep only ever carries the animation, and the measured fill only ever carries
+ * the transition, the way the other apps in this family draw theirs. There is no minimum width — a
+ * small percentage is a small bar, not a dot that a fast download never grows out of.
+ */
+const Fill = styled.div<{ $percent: number | null }>`
     height: 100%;
-    min-width: 10px;
-    width: ${({$indeterminate}) => $indeterminate ? "32%" : "0"};
     border-radius: inherit;
     background: var(--accent-gradient);
     box-shadow: var(--accent-glow);
-    transition: width 160ms ease-out;
-    animation: ${({$indeterminate}) => $indeterminate ? slide : "none"} 1.1s ease-in-out infinite;
+
+    ${({$percent}) => $percent === null
+        ? css`
+            width: 32%;
+            animation: ${slide} 1.1s ease-in-out infinite;
+        `
+        : css`
+            width: ${Math.max(0, Math.min(100, $percent))}%;
+            transition: width 200ms ease-out;
+        `}
 `;
 
 const Meta = styled.div`
