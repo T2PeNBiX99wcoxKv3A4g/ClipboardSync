@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.17.9](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.17.8..v0.17.9) - 2026-12-03
+
+### 🐛 Bug Fixes
+
+- *(exit)* End the message loop when the main window closes - ([c8bcccd](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/c8bcccd3b19f7562ac9b8fc205e9d03cb9cac3f1))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([d8f8c67](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/d8f8c679cf7cd536c0e2e29fe5555794d7348de0))
+
+
 ## [0.17.8](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.17.7..v0.17.8) - 2026-12-02
 
 ### 🐛 Bug Fixes
