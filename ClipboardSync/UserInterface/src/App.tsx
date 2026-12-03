@@ -42,6 +42,27 @@ interface UpdateDialogState {
     error: string | null;
 }
 
+/** How far a phase is through one download; a late event must not move it back. */
+const phaseOrder: Record<UpdateProgress["phase"], number> = {
+    changelog: 0,
+    downloading: 1,
+    ready: 2,
+    error: 3,
+    cancelled: 3,
+};
+
+/**
+ * Keeps the bar moving forward. The host reports a download every 50 ms, so an event can arrive after
+ * a newer one; without this a late percentage would shorten the bar that already passed it.
+ */
+function advanceProgress(current: UpdateProgress | null, incoming: UpdateProgress): UpdateProgress {
+    if (!current) return incoming;
+    if (incoming.phase === "error" || incoming.phase === "cancelled") return incoming;
+    if (phaseOrder[incoming.phase] < phaseOrder[current.phase]) return current;
+    if (incoming.phase === "downloading" && incoming.percent < current.percent) return current;
+    return incoming;
+}
+
 export default function App() {
     const t = useTranslation();
     const corners = useWindowCorners();
@@ -128,7 +149,7 @@ export default function App() {
         setUpdateDialog((current) => current
             ? {
                 ...current,
-                progress,
+                progress: advanceProgress(current.progress, progress),
                 error: progress.phase === "error"
                     ? progress.error ?? t("update_failed")
                     : current.error

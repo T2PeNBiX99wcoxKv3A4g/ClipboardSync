@@ -36,8 +36,8 @@ internal partial class WindowManager
     private readonly Dictionary<string, string> _pending = new();
 
     /// <summary>
-    ///     The newest event of each type as it was pushed, so a page that only received a ping can ask
-    ///     for the body through <c>app.pull</c>.
+    ///     The newest event of each type, kept so <c>app.pull</c> can still answer a page that asks for
+    ///     a body by type instead of receiving it with the event.
     /// </summary>
     private readonly Dictionary<string, string> _latest = new();
 
@@ -221,12 +221,16 @@ internal partial class WindowManager
     public void RunOnMainWindow(Action action) => _mainWindow?.Invoke(action);
 
     /// <summary>
-    ///     Pushes an event to the interface. A release build only sends a bare ping and keeps the body
-    ///     here, where the page reads it back with <c>app.pull</c>; a debug build is served by Vite and
-    ///     has no scheme of its own, so its events still carry the body. Anything sent while the web
-    ///     view is still loading would abort the process, so the newest event of each type waits and is
-    ///     sent once the page is ready.
+    ///     Pushes an event to the interface with its body attached. Anything sent while the web view is
+    ///     still loading would abort the process, so the newest event of each type waits and is sent
+    ///     once the page is ready.
     /// </summary>
+    /// <remarks>
+    ///     The body always travels with the event, the way the other apps in this family push theirs.
+    ///     A bare ping plus <c>app.pull</c> costs a second round trip per event, and a burst of them
+    ///     (an update download reports every 50 ms) comes back out of order: the page then applies an
+    ///     older percentage after a newer one and the progress bar jumps backwards.
+    /// </remarks>
     public void NotifyMainWindow(string type, object? data)
     {
         var message = Try.Run(() => NativeBridge.SerializeEvent(type, data)).GetOrNull();
@@ -234,31 +238,21 @@ internal partial class WindowManager
             return;
 
         lock (_gate)
+        {
             _latest[type] = message;
 
-        if (!_mainWindowReady)
-        {
-            // A restore can finish before the page reports in; dropping the event would leave the
-            // header showing the state from before it.
-            lock (_gate)
+            if (!_mainWindowReady)
+            {
+                // A restore can finish before the page reports in; dropping the event would leave the
+                // header showing the state from before it.
                 _pending[type] = message;
 
-            return;
+                return;
+            }
         }
 
-        Send(Push(type, message), type);
+        Send(message, type);
     }
-
-    /// <summary>
-    ///     What the web view receives: the whole event in a debug build, which has no scheme to fetch
-    ///     the body from, and a bare ping in release, where the page asks for the body instead.
-    /// </summary>
-    private static string Push(string type, string message) =>
-#if DEBUG
-        message;
-#else
-        NativeBridge.SerializeEvent(type);
-#endif
 
     private void Send(string message, string type) =>
         Try.Run(() => _mainWindow?.SendWebMessage(message))
@@ -285,7 +279,7 @@ internal partial class WindowManager
         }
 
         foreach (var (type, message) in pending)
-            Send(Push(type, message), type);
+            Send(message, type);
     }
 
     private Task<NativeResponse?> HandleMessageAsync(NativeContext context)
