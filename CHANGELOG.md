@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.18.0](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.17.9..v0.18.0) - 2026-12-03
+
+### ⛰️  Features
+
+- *(ui)* Add icons to the buttons and refresh the download bar - ([b1d3c58](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/b1d3c58d3a4e6dd605e161c080b428067d054e8e))
+
+### 🐛 Bug Fixes
+
+- *(update)* Push event bodies instead of pinging for them - ([cb5ad42](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/cb5ad422a51e2b42aedf41e59a408c4345cd8117))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([98e8f80](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/98e8f8052cdfc5203f2c2538eac3d8dff85eacef))
+
+
 ## [0.17.9](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.17.8..v0.17.9) - 2026-12-03
 
 ### 🐛 Bug Fixes
