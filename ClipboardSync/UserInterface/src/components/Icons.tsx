@@ -151,6 +151,15 @@ export function RefreshIcon({size = 16}: IconProps) {
     );
 }
 
+export function SaveIcon({size = 16}: IconProps) {
+    return (
+        <svg {...base(size)}>
+            <path fillRule="evenodd"
+                  d="M4 2h12l4 4v16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm2 2v6h10V6.8L14.2 4zM6 14v6h12v-6zm2 2h8v2H8z"/>
+        </svg>
+    );
+}
+
 export function LaptopIcon({size = 16}: IconProps) {
     return (
         <svg {...base(size)}>

@@ -2,6 +2,7 @@ import type {MouseEvent} from "react";
 import styled, {css, keyframes} from "styled-components";
 import {Markdown, openUrl, useTranslation} from "@t2penbix99wcoxkv3a4g/photino-net-utils";
 import type {UpdateProgress} from "../api/system";
+import {XIcon} from "./Icons";
 
 interface UpdateDialogProps {
     progress: UpdateProgress | null;
@@ -45,8 +46,8 @@ export function UpdateDialog({progress, changelog, error, onCancel, onClose}: Up
                 <Header>
                     <h2>{t("updating_clipboard_sync")}</h2>
                     {failed && (
-                        <CloseButton aria-label={t("close")} onClick={onClose} type="button">
-                            ×
+                        <CloseButton aria-label={t("close")} onClick={onClose} title={t("close")} type="button">
+                            <XIcon size={13}/>
                         </CloseButton>
                     )}
                 </Header>
@@ -99,6 +100,7 @@ export function UpdateDialog({progress, changelog, error, onCancel, onClose}: Up
                 {downloading && (
                     <Actions>
                         <CancelButton onClick={onCancel} type="button">
+                            <XIcon size={12}/>
                             {t("cancel")}
                         </CancelButton>
                     </Actions>
@@ -110,10 +112,20 @@ export function UpdateDialog({progress, changelog, error, onCancel, onClose}: Up
 
 const slide = keyframes`
     from {
-        transform: translateX(-100%);
+        transform: translateX(-110%);
     }
     to {
-        transform: translateX(420%);
+        transform: translateX(320%);
+    }
+`;
+
+/** A highlight that keeps crossing the fill, so a slow transfer still looks alive. */
+const sheen = keyframes`
+    from {
+        transform: translateX(-130%) skewX(-14deg);
+    }
+    to {
+        transform: translateX(360%) skewX(-14deg);
     }
 `;
 
@@ -155,6 +167,8 @@ const Header = styled.div`
 `;
 
 const CloseButton = styled.button`
+    display: grid;
+    place-items: center;
     width: 24px;
     height: 24px;
     padding: 0;
@@ -162,8 +176,6 @@ const CloseButton = styled.button`
     border-radius: 50%;
     background: transparent;
     color: var(--text-muted);
-    font-size: 18px;
-    line-height: 1;
     cursor: pointer;
 
     &:hover {
@@ -182,32 +194,42 @@ const Track = styled.div`
     position: relative;
     height: 12px;
     overflow: hidden;
-    border: 1px solid var(--border-color);
     border-radius: 999px;
     background: var(--bg-input-strong);
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
+    box-shadow: inset 0 0 0 1px var(--border-color), inset 0 1px 3px rgba(0, 0, 0, 0.3);
 `;
 
 /**
  * The fill of the bar. The sweep of an unknown percentage and the measured width are two separate
  * style branches: the sweep only ever carries the animation, and the measured fill only ever carries
- * the transition, the way the other apps in this family draw theirs. There is no minimum width — a
- * small percentage is a small bar, not a dot that a fast download never grows out of.
+ * the transition. There is no minimum width — a small percentage is a small bar, not a dot that a
+ * fast download never grows out of. The highlight is a child of the fill, so it can never run past
+ * the part that has arrived.
  */
 const Fill = styled.div<{ $percent: number | null }>`
+    position: relative;
     height: 100%;
+    overflow: hidden;
     border-radius: inherit;
     background: var(--accent-gradient);
-    box-shadow: var(--accent-glow);
+    box-shadow: 0 0 12px rgba(255, 138, 61, 0.4);
+
+    &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(100deg, transparent 25%, rgba(255, 255, 255, 0.45) 50%, transparent 75%);
+        animation: ${sheen} 1.8s ease-in-out infinite;
+    }
 
     ${({$percent}) => $percent === null
         ? css`
-            width: 32%;
-            animation: ${slide} 1.1s ease-in-out infinite;
+            width: 36%;
+            animation: ${slide} 1.15s cubic-bezier(0.45, 0, 0.55, 1) infinite;
         `
         : css`
             width: ${Math.max(0, Math.min(100, $percent))}%;
-            transition: width 200ms ease-out;
+            transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
         `}
 `;
 
@@ -216,17 +238,18 @@ const Meta = styled.div`
     align-items: baseline;
     justify-content: space-between;
     gap: 12px;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
 `;
 
 const Percent = styled.span`
-    font-family: var(--font-mono);
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 600;
+    letter-spacing: -0.01em;
     color: var(--accent-primary);
 `;
 
 const Bytes = styled.span`
-    font-family: var(--font-mono);
     font-size: 10px;
     color: var(--text-muted);
 `;
@@ -351,6 +374,9 @@ const Actions = styled.div`
 `;
 
 const CancelButton = styled.button`
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     padding: 5px 10px;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm);

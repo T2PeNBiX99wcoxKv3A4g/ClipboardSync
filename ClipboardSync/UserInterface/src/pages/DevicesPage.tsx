@@ -21,7 +21,16 @@ import {
     stopDiscovery,
 } from "../api/peer";
 import {ClipboardEntry} from "../components/ClipboardEntry";
-import {CheckIcon, CopyIcon, MonitorIcon, PlusIcon, RefreshIcon, ShieldIcon, XIcon} from "../components/Icons";
+import {
+    CheckIcon,
+    CopyIcon,
+    LinkIcon,
+    MonitorIcon,
+    PlusIcon,
+    RefreshIcon,
+    ShieldIcon,
+    XIcon
+} from "../components/Icons";
 
 interface DevicesPageProps {
     copiedId: string | null;
@@ -274,9 +283,11 @@ export function DevicesPage({copiedId, onCopy}: DevicesPageProps) {
                                 <Hint>{t("compare_this_code_with_the_other_device")}</Hint>
                                 <Actions>
                                     <RejectButton onClick={() => answer(false)} type="button">
+                                        <XIcon size={12}/>
                                         {t("reject")}
                                     </RejectButton>
                                     <AcceptButton onClick={() => answer(true)} type="button">
+                                        <CheckIcon size={12}/>
                                         {t("accept")}
                                     </AcceptButton>
                                 </Actions>
@@ -313,6 +324,7 @@ export function DevicesPage({copiedId, onCopy}: DevicesPageProps) {
                                                         onClick={() => pairWithDiscovered(device)}
                                                         type="button"
                                                     >
+                                                        <LinkIcon size={11}/>
                                                         {t("pair")}
                                                     </SmallPair>
                                                 </DiscoveredRow>
@@ -342,6 +354,7 @@ export function DevicesPage({copiedId, onCopy}: DevicesPageProps) {
                                             onClick={pairWithAddress}
                                             type="button"
                                         >
+                                            <LinkIcon size={11}/>
                                             {t("pair")}
                                         </SmallPair>
                                     </AddressRow>
@@ -700,6 +713,9 @@ const Actions = styled.div`
 `;
 
 const RejectButton = styled.button`
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     padding: 6px 12px;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm);
@@ -716,6 +732,9 @@ const RejectButton = styled.button`
 `;
 
 const AcceptButton = styled.button`
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     padding: 6px 12px;
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
@@ -782,6 +801,9 @@ const DiscoveredText = styled.div`
 `;
 
 const SmallPair = styled.button`
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     flex-shrink: 0;
     padding: 4px 9px;
     border: 1px solid rgba(255, 138, 61, 0.4);

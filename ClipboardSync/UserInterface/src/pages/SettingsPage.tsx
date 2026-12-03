@@ -16,7 +16,19 @@ import {getSettings, getSettingsDefaults, saveSettings, type Settings} from "../
 import {clearHistory} from "../api/peer";
 import {Toggle} from "../components/Toggle";
 import {Dropdown} from "../components/Dropdown";
-import {CheckIcon, FolderIcon} from "../components/Icons";
+import {
+    CheckIcon,
+    ClockIcon,
+    DownloadIcon,
+    ExternalIcon,
+    FolderIcon,
+    InfoIcon,
+    RefreshIcon,
+    SaveIcon,
+    SlidersIcon,
+    TrashIcon,
+    XIcon,
+} from "../components/Icons";
 
 /* The licence texts are large, so the notices panel is loaded only when it is opened. */
 const AttributionPage = lazy(() =>
@@ -34,11 +46,11 @@ interface SettingsPageProps {
 
 type SectionId = "general" | "sync" | "history" | "about";
 
-const sections: { id: SectionId; label: LocalizationKey }[] = [
-    {id: "general", label: "general"},
-    {id: "sync", label: "sync"},
-    {id: "history", label: "history"},
-    {id: "about", label: "about"},
+const sections: { id: SectionId; label: LocalizationKey; icon: typeof SlidersIcon }[] = [
+    {id: "general", label: "general", icon: SlidersIcon},
+    {id: "sync", label: "sync", icon: RefreshIcon},
+    {id: "history", label: "history", icon: ClockIcon},
+    {id: "about", label: "about", icon: InfoIcon},
 ];
 
 const languages = [
@@ -466,15 +478,18 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                             </FieldText>
                             {!confirmClear ? (
                                 <GhostButton disabled={clearing} onClick={() => setConfirmClear(true)} type="button">
+                                    <TrashIcon size={12}/>
                                     {t("clear_history")}
                                 </GhostButton>
                             ) : (
                                 <Actions>
                                     <GhostButton disabled={clearing} onClick={() => setConfirmClear(false)}
                                                  type="button">
+                                        <XIcon size={12}/>
                                         {t("cancel")}
                                     </GhostButton>
                                     <DangerButton disabled={clearing} onClick={clear} type="button">
+                                        <TrashIcon size={12}/>
                                         {clearing ? t("clearing") : t("clear")}
                                     </DangerButton>
                                 </Actions>
@@ -531,16 +546,21 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                         </UpdateSummary>
                         <UpdateActions>
                             <GhostButton disabled={updateBusy} onClick={checkUpdate} type="button">
+                                {updateBusy
+                                    ? <Spin><RefreshIcon size={12}/></Spin>
+                                    : <RefreshIcon size={12}/>}
                                 {updateBusy ? t("checking") : t("check_for_updates")}
                             </GhostButton>
                             {updateState?.available && info?.platform === "windows" && (
                                 <ReleaseButton onClick={onInstallUpdate} type="button">
+                                    <DownloadIcon size={12}/>
                                     {t("download_and_install")}
                                 </ReleaseButton>
                             )}
                             {updateState?.available && (
                                 <GhostButton onClick={() => void openReleasesPage(RELEASES_URL).catch(() => undefined)}
                                              type="button">
+                                    <ExternalIcon size={12}/>
                                     {t("open_release_page")}
                                 </GhostButton>
                             )}
@@ -561,6 +581,7 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                 </Section>
 
                 <AttributionLink onClick={() => setAttributionOpen(true)} type="button">
+                    <InfoIcon size={12}/>
                     {t("open_source_attribution")}
                 </AttributionLink>
 
@@ -576,14 +597,17 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                     </Status>
                     <Actions>
                         <GhostAction disabled={saving} onClick={restoreDefaults} type="button">
+                            <RefreshIcon size={12}/>
                             {t("restore_defaults")}
                         </GhostAction>
                         {dirty && (
                             <DiscardAction disabled={saving} onClick={discard} type="button">
+                                <XIcon size={12}/>
                                 {t("discard_changes")}
                             </DiscardAction>
                         )}
                         <SaveButton disabled={!dirty || saving} onClick={save} type="button">
+                            <SaveIcon size={12}/>
                             {saving ? t("saving") : t("save_changes")}
                         </SaveButton>
                     </Actions>
@@ -593,13 +617,14 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
             <Toc aria-label={t("sections")}>
                 <TocLabel>{t("sections")}</TocLabel>
                 <TocList>
-                    {sections.map(({id, label}) => (
+                    {sections.map(({id, label, icon: Icon}) => (
                         <TocItem
                             $active={activeSection === id}
                             key={id}
                             onClick={() => jumpTo(id)}
                             type="button"
                         >
+                            <Icon size={12}/>
                             <span>{t(label)}</span>
                         </TocItem>
                     ))}
@@ -677,7 +702,8 @@ const TocItem = styled.button<{ $active: boolean }>`
     position: relative;
     display: flex;
     align-items: center;
-    padding: 6px 6px 6px 16px;
+    gap: 7px;
+    padding: 6px 6px 6px 14px;
     border: 0;
     border-radius: var(--radius-sm);
     background: ${({$active}) => $active ? "rgba(255, 138, 61, 0.1)" : "transparent"};
@@ -882,6 +908,18 @@ const Unit = styled.span`
     color: var(--text-muted);
 `;
 
+const spin = keyframes`
+    to {
+        transform: rotate(360deg);
+    }
+`;
+
+/** Turns the refresh icon while the host is reading the published version. */
+const Spin = styled.span`
+    display: inline-flex;
+    animation: ${spin} 900ms linear infinite;
+`;
+
 const GhostButton = styled.button`
     display: inline-flex;
     align-items: center;
@@ -941,6 +979,9 @@ const ClearText = styled.div`
 `;
 
 const DangerButton = styled.button`
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     padding: 5px 9px;
     border: 1px solid rgba(255, 107, 107, 0.45);
     border-radius: var(--radius-sm);
@@ -963,6 +1004,9 @@ const DangerButton = styled.button`
 
 /** A quiet line at the bottom of the settings that opens the open-source notices. */
 const AttributionLink = styled.button`
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     align-self: flex-start;
     padding: 2px 0;
     border: 0;
@@ -1041,6 +1085,9 @@ const discardGlow = keyframes`
 `;
 
 const GhostAction = styled.button`
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     padding: 6px 11px;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm);
@@ -1078,6 +1125,9 @@ const DiscardAction = styled(GhostAction)`
 `;
 
 const SaveButton = styled.button`
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     padding: 7px 14px;
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
