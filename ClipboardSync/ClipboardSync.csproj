@@ -26,7 +26,6 @@
              release workflow packs. -->
         <PublishReadyToRun>true</PublishReadyToRun>
         <TrimMode>full</TrimMode>
-        <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
         <!-- One file in the publish folder: the symbols ship with the debug build, not with the app. -->
         <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
     </PropertyGroup>
