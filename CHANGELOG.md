@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.18.3](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.18.2..v0.18.3) - 2026-12-06
+
+### ⚙️ Miscellaneous Tasks
+
+- Pin the Photino packages instead of floating them - ([7782286](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/7782286e9585d695d433e83e29aa894d6da65b20))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([bff2073](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/bff2073e4c3d0e2931f4e1f64dc0c1184a7ac7d0))
+
+
 ## [0.18.2](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.18.1..v0.18.2) - 2026-12-06
 
 ### ⚙️ Miscellaneous Tasks

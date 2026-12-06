@@ -10,7 +10,7 @@
         <!-- Generate the embedded file manifest the scheme host reads the built interface from. -->
         <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
         <RootNamespace>ClipboardSync</RootNamespace>
-        <Version>0.18.2</Version>
+        <Version>0.18.3</Version>
         <Description>Clipboard sharing across the devices on your desk.</Description>
         <ApplicationIcon>Resources\icon.ico</ApplicationIcon>
     </PropertyGroup>
