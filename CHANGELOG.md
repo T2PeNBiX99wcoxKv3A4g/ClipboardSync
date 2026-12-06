@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.18.2](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.18.1..v0.18.2) - 2026-12-06
+
+### ⚙️ Miscellaneous Tasks
+
+- Let the trim analyzer report - ([4363c8b](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/4363c8bbbf8d4ed76af9b94c35739ca165f74ffc))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([5259e4e](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/5259e4ecf8c0bf33aea7782afe0a2ebdb3f402ef))
+
+
 ## [0.18.1](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.18.0..v0.18.1) - 2026-12-03
 
 ### ⚙️ Miscellaneous Tasks
