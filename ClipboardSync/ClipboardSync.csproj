@@ -49,8 +49,12 @@
         <PackageReference Include="Microsoft.Data.Sqlite" Version="11.*" />
         <!-- Photino.NET.Rs is this fork's managed package: it has the tray, notifications, the window
              commands and the scheme resource handler this app uses. The nuget.org package of the same
-             name is a different build and is not a substitute. -->
-        <PackageReference Include="Photino.NET.Rs" Version="4.*" />
+             name is a different build and is not a substitute. Pinned: the app ships what it was built
+             and tested against. -->
+        <PackageReference Include="Photino.NET.Rs" Version="4.4.9" />
+        <!-- A dependency is only a minimum version, so the native runtime is named here too and kept at
+             the build the managed package was released with. -->
+        <PackageReference Include="Photino.Native.Rs" Version="0.5.6" />
         <!-- The 4.4.8 packages carry native 0.5.6, which restores the window icon. -->
         <PackageReference Include="System.Drawing.Common" Version="11.*" />
         <!-- PhotinoNETUtils brings its own dependencies; its shell links go through Photino.NET's
@@ -95,7 +99,7 @@
     </Target>
 
     <ItemGroup>
-        <PackageReference Include="Photino.NET.Utils" Version="0.*" GeneratePathProperty="true" />
+        <PackageReference Include="Photino.NET.Utils" Version="0.54.8" GeneratePathProperty="true" />
     </ItemGroup>
 
     <ItemGroup>
