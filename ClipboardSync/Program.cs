@@ -120,16 +120,25 @@ internal static class Program
             manager.AppUrl = appUrl;
             manager.IconPath = AppIcon.EnsureExtracted(typeof(Program).Assembly, Constants.Name);
 
-            // The tray is the way back into a window that starts hidden. The native layer accepts
-            // the request before the window exists and reports whether it was really created, so a
-            // missing tray always leaves the window reachable.
-            manager.CloseToTray = StartTray();
-            manager.ShowMainWindowOnStartup = !SettingsService.Instance.Current.StartHidden || !manager.CloseToTray;
+            // The tray is the way back into a window that starts hidden, so a desktop without a tray
+            // host gets the window instead: hiding it there would leave no way back into it. The
+            // icon's own answer is only asked for once the window exists (below); asked for here, it
+            // would only say that nothing exists yet.
+            var hasTray = OperatingSystem.IsWindows() ||
+                          OperatingSystem.IsLinux() && LinuxDiagnostics.AppIndicatorLibrary is not null;
+            manager.ShowMainWindowOnStartup = !SettingsService.Instance.Current.StartHidden || !hasTray;
 
             manager.MainWindowCreated +=
                 [SuppressMessage("ReSharper", "AccessToDisposedClosure")]
                 () =>
+                {
+                    // The tray icon is a toolkit object, so it is built once the window owns the
+                    // toolkit. Asked for any earlier, the request is merely queued and the answer can
+                    // only say that nothing exists yet — which is the answer that closes the window
+                    // for real instead of hiding it.
+                    manager.CloseToTray = StartTray();
                     singleInstance.StartServer(_ => manager.ShowMainWindow());
+                };
 
             manager.CreateMainWindow();
 
@@ -188,6 +197,13 @@ internal static class Program
     ///     Shows the native tray icon and reports whether it exists, so closing the window only hides
     ///     it when there is really something to restore it from.
     /// </summary>
+    /// <remarks>
+    ///     The icon is native, so it is shown on the thread that owns the window: it reports clicks
+    ///     through that window's message queue. Call it once that window exists — a request made
+    ///     while the toolkit is still starting is only queued, and its answer says the icon is not
+    ///     there yet. The answer can be kept because the icon is built exactly once and never
+    ///     changes afterwards, so the state it reports is the state the close handler will see.
+    /// </remarks>
     private static bool StartTray()
     {
         var manager = WindowManager.Instance;
