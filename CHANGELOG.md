@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.18.5](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.18.4..v0.18.5) - 2026-12-12
+
+### 🐛 Bug Fixes
+
+- *(linux)* Show the tray icon once the window owns the toolkit - ([e18bb9b](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/e18bb9b54759a30e44dfc247c70ed913a1949e65))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([101e366](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/101e36602c49e0e83ac7d2d730e6cf1d26f8e4a7))
+
+
 ## [0.18.4](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.18.3..v0.18.4) - 2026-12-12
 
 ### Action
