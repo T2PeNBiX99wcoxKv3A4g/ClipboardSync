@@ -9,6 +9,7 @@ import "@fontsource/inter/latin-700.css";
 import "@fontsource/jetbrains-mono/latin-400.css";
 import "@fontsource/jetbrains-mono/latin-500.css";
 import App from "./App";
+import {TooltipLayer} from "./components/TooltipLayer";
 
 const rootElement = document.getElementById("root");
 if (rootElement)
@@ -16,6 +17,8 @@ if (rootElement)
         <StrictMode>
             <LocalizationProvider>
                 <App/>
+                {/* The host only ever creates this one window, so the panel has room everywhere. */}
+                <TooltipLayer/>
             </LocalizationProvider>
         </StrictMode>
     );

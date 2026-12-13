@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from "react";
-import styled, {keyframes} from "styled-components";
+import styled from "styled-components";
 import {CheckIcon, ChevronDownIcon} from "./Icons";
 
 export interface DropdownOption {
@@ -13,17 +13,6 @@ interface DropdownProps {
     onChange: (id: string) => void;
     label: string;
 }
-
-const dropIn = keyframes`
-    from {
-        opacity: 0;
-        transform: translateY(-4px) scale(0.985);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
-`;
 
 /** A compact custom listbox; native selects cannot be styled consistently in the web view. */
 export function Dropdown({value, options, onChange, label}: DropdownProps) {
@@ -132,32 +121,21 @@ const Root = styled.div`
     width: 150px;
 `;
 
-const Trigger = styled.button`
+const Trigger = styled.button.attrs({className: "input"})`
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    width: 100%;
-    padding: 6px 9px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    background: var(--bg-input);
-    color: var(--text-primary);
-    font: inherit;
-    font-size: 11px;
+    /* A button does not inherit the line box an input gets, so the trigger keeps the row height
+       of the .input it stands in for. */
+    line-height: 1.5;
     text-align: left;
     cursor: pointer;
-    transition: border-color 120ms ease, background 120ms ease;
 
     &:hover,
     &[aria-expanded="true"] {
         border-color: var(--border-color-hover);
         background: var(--bg-card-hover);
-    }
-
-    &:focus-visible {
-        outline: 2px solid var(--border-color-focus);
-        outline-offset: 1px;
     }
 `;
 
@@ -166,10 +144,10 @@ const Chevron = styled.span<{ $open: boolean }>`
     place-items: center;
     color: var(--text-muted);
     transform: rotate(${({$open}) => $open ? 180 : 0}deg);
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 160ms var(--ease-out);
 `;
 
-const Panel = styled.div`
+const Panel = styled.div.attrs({className: "menu menu--down"})`
     position: absolute;
     top: calc(100% + 5px);
     right: 0;
@@ -177,37 +155,12 @@ const Panel = styled.div`
     display: flex;
     flex-direction: column;
     gap: 2px;
-    min-width: 150px;
     width: max(100%, 150px);
-    padding: 4px;
-    border: 1px solid var(--border-color-hover);
-    border-radius: var(--radius-md);
-    background: var(--bg-secondary);
-    box-shadow: 0 16px 45px rgba(0, 0, 0, 0.55);
-    animation: ${dropIn} 140ms cubic-bezier(0.22, 1, 0.36, 1);
 `;
 
-const Option = styled.button<{ $active: boolean }>`
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 6px 8px;
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: ${({$active}) => $active ? "rgba(255, 138, 61, 0.14)" : "transparent"};
-    color: ${({$active}) => $active ? "var(--accent-primary)" : "var(--text-secondary)"};
-    font: inherit;
-    font-size: 11px;
-    text-align: left;
-    cursor: pointer;
-    transition: background 100ms ease, color 100ms ease;
-
-    &:hover {
-        background: var(--bg-card-hover);
-        color: var(--text-primary);
-    }
-
+const Option = styled.button.attrs<{ $active: boolean }>((props) => ({
+    className: props.$active ? "menu-item is-active" : "menu-item",
+}))`
     &:focus-visible {
         outline: 2px solid var(--border-color-focus);
         outline-offset: -1px;

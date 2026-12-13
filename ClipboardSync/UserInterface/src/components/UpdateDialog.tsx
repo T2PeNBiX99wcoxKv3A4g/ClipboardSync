@@ -43,14 +43,14 @@ export function UpdateDialog({progress, changelog, error, onCancel, onClose}: Up
     return (
         <Backdrop role="dialog" aria-modal="true">
             <Card>
-                <Header>
+                <div className="dialog-head">
                     <h2>{t("updating_clipboard_sync")}</h2>
                     {failed && (
                         <CloseButton aria-label={t("close")} onClick={onClose} title={t("close")} type="button">
                             <XIcon size={13}/>
                         </CloseButton>
                     )}
-                </Header>
+                </div>
 
                 <Status $failed={Boolean(failed)} $installing={installing}>
                     {failed
@@ -78,9 +78,9 @@ export function UpdateDialog({progress, changelog, error, onCancel, onClose}: Up
                         <Meta>
                             <Percent>{percent === null ? "…" : `${percent}%`}</Percent>
                             {progress && progress.total > 0 && (
-                                <Bytes>
+                                <span className="meta meta--lg">
                                     {formatBytes(progress.downloaded)} / {formatBytes(progress.total)}
-                                </Bytes>
+                                </span>
                             )}
                         </Meta>
                     </>
@@ -98,12 +98,12 @@ export function UpdateDialog({progress, changelog, error, onCancel, onClose}: Up
                 </Changelog>
 
                 {downloading && (
-                    <Actions>
-                        <CancelButton onClick={onCancel} type="button">
+                    <div className="dialog-actions">
+                        <button className="btn btn--ghost" onClick={onCancel} type="button">
                             <XIcon size={12}/>
                             {t("cancel")}
-                        </CancelButton>
-                    </Actions>
+                        </button>
+                    </div>
                 )}
             </Card>
         </Backdrop>
@@ -119,69 +119,20 @@ const slide = keyframes`
     }
 `;
 
-/** A highlight that keeps crossing the fill, so a slow transfer still looks alive. */
-const sheen = keyframes`
-    from {
-        transform: translateX(-130%) skewX(-14deg);
-    }
-    to {
-        transform: translateX(360%) skewX(-14deg);
-    }
-`;
-
-const Backdrop = styled.div`
-    position: fixed;
-    inset: 0;
+// Above every other overlay, because nothing is opened on top of an update.
+const Backdrop = styled.div.attrs({className: "overlay"})`
     z-index: 300;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-    background: rgba(0, 0, 0, 0.55);
-    backdrop-filter: blur(2px);
 `;
 
-const Card = styled.div`
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+// The shared dialog is the frame; a download is narrower and shorter than a settings panel.
+const Card = styled.div.attrs({className: "dialog"})`
     width: min(560px, calc(100vw - 48px));
     max-height: min(72vh, 660px);
-    padding: 18px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    background: var(--bg-card);
-    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.45);
 `;
 
-const Header = styled.div`
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-
-    h2 {
-        font-size: 14px;
-        font-weight: 600;
-    }
-`;
-
-const CloseButton = styled.button`
-    display: grid;
-    place-items: center;
+const CloseButton = styled.button.attrs({className: "btn btn--icon"})`
     width: 24px;
     height: 24px;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--text-muted);
-    cursor: pointer;
-
-    &:hover {
-        background: var(--bg-card-hover);
-        color: var(--text-primary);
-    }
 `;
 
 const Status = styled.span<{ $failed: boolean; $installing: boolean }>`
@@ -194,9 +145,9 @@ const Track = styled.div`
     position: relative;
     height: 12px;
     overflow: hidden;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--bg-input-strong);
-    box-shadow: inset 0 0 0 1px var(--border-color), inset 0 1px 3px rgba(0, 0, 0, 0.3);
+    box-shadow: inset 0 0 0 1px var(--border-color), inset 0 1px 3px var(--shadow-color);
 `;
 
 /**
@@ -206,20 +157,19 @@ const Track = styled.div`
  * fast download never grows out of. The highlight is a child of the fill, so it can never run past
  * the part that has arrived.
  */
-const Fill = styled.div<{ $percent: number | null }>`
+const Fill = styled.div.attrs<{ $percent: number | null }>({className: "brand-fill"})`
     position: relative;
     height: 100%;
     overflow: hidden;
     border-radius: inherit;
-    background: var(--accent-gradient);
-    box-shadow: 0 0 12px rgba(255, 138, 61, 0.4);
+    box-shadow: 0 0 12px var(--accent-glow-soft);
 
     &::after {
         content: "";
         position: absolute;
         inset: 0;
         background: linear-gradient(100deg, transparent 25%, rgba(255, 255, 255, 0.45) 50%, transparent 75%);
-        animation: ${sheen} 1.8s ease-in-out infinite;
+        animation: uc-sheen 1.8s ease-in-out infinite;
     }
 
     ${({$percent}) => $percent === null
@@ -229,17 +179,15 @@ const Fill = styled.div<{ $percent: number | null }>`
         `
         : css`
             width: ${Math.max(0, Math.min(100, $percent))}%;
-            transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+            transition: width 220ms var(--ease-out);
         `}
 `;
 
-const Meta = styled.div`
+const Meta = styled.div.attrs({className: "meta meta--tabular"})`
     display: flex;
     align-items: baseline;
     justify-content: space-between;
     gap: 12px;
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
 `;
 
 const Percent = styled.span`
@@ -249,23 +197,13 @@ const Percent = styled.span`
     color: var(--accent-primary);
 `;
 
-const Bytes = styled.span`
-    font-size: 10px;
-    color: var(--text-muted);
-`;
-
 const Failure = styled.p`
     font-size: 10.5px;
     color: var(--danger);
 `;
 
-const ChangesHeader = styled.span`
+const ChangesHeader = styled.span.attrs({className: "eyebrow"})`
     margin-top: 2px;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--text-muted);
 `;
 
 const Changelog = styled.div`
@@ -326,7 +264,7 @@ const Changelog = styled.div`
 
     code {
         padding: 1px 4px;
-        border-radius: 3px;
+        border-radius: var(--radius-xs);
         background: var(--bg-pill);
         font-family: var(--font-mono);
         font-size: 0.92em;
@@ -365,29 +303,5 @@ const Changelog = styled.div`
 
     > :last-child {
         margin-bottom: 0;
-    }
-`;
-
-const Actions = styled.div`
-    display: flex;
-    justify-content: flex-end;
-`;
-
-const CancelButton = styled.button`
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 10px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text-secondary);
-    font: inherit;
-    font-size: 9.5px;
-    cursor: pointer;
-
-    &:hover {
-        border-color: var(--border-color-hover);
-        color: var(--text-primary);
     }
 `;

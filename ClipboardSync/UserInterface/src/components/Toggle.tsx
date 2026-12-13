@@ -24,20 +24,24 @@ export function Toggle({checked, onChange, disabled = false, label}: ToggleProps
     );
 }
 
-const Switch = styled.button<{ $checked: boolean }>`
+const Switch = styled.button.attrs<{ $checked: boolean }>((props) => ({
+    className: props.$checked ? "brand-fill" : "",
+}))`
     position: relative;
     width: 36px;
     height: 20px;
     flex-shrink: 0;
     padding: 0;
     border: 1px solid ${({$checked}) => $checked ? "transparent" : "var(--border-color-hover)"};
-    border-radius: 999px;
-    background: ${({$checked}) => $checked ? "var(--accent-gradient)" : "rgba(16, 12, 9, 0.9)"};
+    border-radius: var(--radius-pill);
+    /* Only the off track is painted here; when it is on, the .brand-fill class supplies the
+       gradient, and a local background would win over it. */
+    ${({$checked}) => !$checked && "background: var(--bg-input-strong);"}
     cursor: pointer;
     transition: background 160ms ease, border-color 160ms ease, opacity 160ms ease;
 
     &:disabled {
-        opacity: 0.4;
+        opacity: var(--disabled-opacity);
         cursor: default;
     }
 
@@ -54,9 +58,10 @@ const Knob = styled.span`
     width: 14px;
     height: 14px;
     border-radius: 50%;
+    /* No token for a knob white: it has to stay light on the gradient track and on the dark one. */
     background: #f8fafc;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: var(--elev-1);
+    transition: transform 160ms var(--ease-out);
 
     ${Switch}[aria-checked="true"] & {
         transform: translateX(16px);

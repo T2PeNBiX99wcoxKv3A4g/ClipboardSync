@@ -1,5 +1,17 @@
-// Design tokens. CSS custom properties rather than SCSS variables because the components are
-// styled-components and cannot read SCSS.
+// The one stylesheet the whole interface reads from.
+//
+// Two kinds of thing live here:
+//
+//   1. Design tokens (`--*` custom properties). Every colour, radius, elevation, motion curve and
+//      typeface a component uses is declared here, so a theme switch is a token rewrite and nothing
+//      in TypeScript knows which theme is active.
+//   2. Shared classes (`.card`, `.btn`, `.input`, `.menu`, …). A look that appears on more than one
+//      surface belongs here and not in a styled-component: every recipe that was copied into two or
+//      three components had already started to drift in its padding, radius and hover.
+//
+// Tokens and classes are CSS custom properties / real classes rather than SCSS variables because
+// the components are styled-components and cannot read a SCSS variable.
+
 html {
   --font-cjk: sans-serif;
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial;
@@ -21,6 +33,9 @@ html {
   --bg-pill: rgba(255, 255, 255, 0.05);
   --bg-input-strong: rgba(10, 8, 6, 0.72);
   --bg-panel: rgba(16, 12, 9, 0.6);
+  // A surface lifted off the window entirely: the hover panel has to read as above the control it
+  // explains, so it is darker than any panel and cannot be translucent enough to take on the page.
+  --bg-deep: rgba(6, 5, 4, 0.94);
   --overlay: rgba(10, 8, 6, 0.72);
 
   --text-primary: #fff8f0;
@@ -31,6 +46,11 @@ html {
   --border-color: rgba(255, 138, 61, 0.14);
   --border-color-hover: rgba(255, 138, 61, 0.42);
   --border-color-focus: #ff8a3d;
+  // Between the two: a frame that is always visible without being the hover state.
+  --border-color-strong: rgba(255, 138, 61, 0.24);
+  // Weaker than `--border-color`: the 1px rules that only suggest a boundary (row dividers on a
+  // nested pane, the edge of a drop target).
+  --border-color-faint: rgba(255, 138, 61, 0.08);
 
   --accent-primary: #ff8a3d;
   --accent-secondary: #ffb86b;
@@ -39,16 +59,86 @@ html {
   --success: #6ee7b7;
   --warning: #ffd166;
   --danger: #ff6b6b;
+  // The one non-status colour in the palette: an image transfer is not a warning, and the blue is
+  // what tells it apart from a link on the board.
+  --info: #3b82f6;
   --scrollbar-thumb: rgba(255, 138, 61, 0.18);
   --scrollbar-thumb-hover: rgba(255, 138, 61, 0.32);
 
-  color-scheme: dark;
+  // Translucent interaction washes. An alpha over the accent or a status colour, never a solid
+  // fill: the same value then reads correctly on a panel, a card and a menu, and in either theme.
+  // Every hand-written `rgba()` of these colours in the components was one of these roles.
+  --accent-faint: rgba(255, 138, 61, 0.06);
+  --accent-tint: rgba(255, 138, 61, 0.1);
+  --accent-wash: rgba(255, 138, 61, 0.14);
+  --accent-wash-hover: rgba(255, 138, 61, 0.2);
+  --accent-wash-strong: rgba(255, 138, 61, 0.28);
+  --accent-line: rgba(255, 138, 61, 0.4);
+  --accent-line-hover: rgba(255, 138, 61, 0.6);
+  --accent-line-strong: rgba(255, 138, 61, 0.75);
+  --accent-ring: rgba(255, 138, 61, 0.18);
+  --accent-ring-strong: rgba(255, 138, 61, 0.3);
+  --accent-glow-soft: rgba(255, 138, 61, 0.4);
+  --accent-glow-strong: rgba(255, 138, 61, 0.7);
 
+  --danger-faint: rgba(255, 107, 107, 0.06);
+  --danger-tint: rgba(255, 107, 107, 0.12);
+  --danger-tint-hover: rgba(255, 107, 107, 0.2);
+  --danger-tint-strong: rgba(255, 107, 107, 0.26);
+  --danger-line: rgba(255, 107, 107, 0.35);
+  --danger-line-hover: rgba(255, 107, 107, 0.55);
+  --danger-line-strong: rgba(255, 107, 107, 0.7);
+  --danger-glow: rgba(255, 107, 107, 0.4);
+
+  --warning-faint: rgba(255, 209, 102, 0.06);
+  --warning-tint: rgba(255, 209, 102, 0.12);
+  --warning-tint-hover: rgba(255, 209, 102, 0.18);
+  --warning-line: rgba(255, 209, 102, 0.35);
+  --warning-line-hover: rgba(255, 209, 102, 0.55);
+  --warning-glow: rgba(255, 209, 102, 0.5);
+
+  --success-faint: rgba(110, 231, 183, 0.06);
+  --success-tint: rgba(110, 231, 183, 0.12);
+  --success-tint-hover: rgba(110, 231, 183, 0.18);
+  --success-line: rgba(110, 231, 183, 0.32);
+  --success-glow: rgba(110, 231, 183, 0.5);
+
+  --info-faint: rgba(96, 165, 250, 0.08);
+  --info-tint: rgba(59, 130, 246, 0.12);
+  --info-line: rgba(59, 130, 246, 0.35);
+  // The wash a device icon takes when it is paired but not reachable: no status colour, so it must
+  // not borrow one of the four above.
+  --neutral-tint: rgba(93, 123, 135, 0.1);
+
+  // Geometry, elevation and motion. One scale each, so a new surface picks a step instead of
+  // inventing a fourth radius or a fifth shadow spread.
+  --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  --shadow-color: rgba(0, 0, 0, 0.55);
+  --elev-1: 0 4px 12px var(--shadow-color);
+  --elev-2: 0 8px 24px var(--shadow-color);
+  --elev-3: 0 16px 45px var(--shadow-color);
+  --elev-4: 0 22px 60px var(--shadow-color);
+  --elev-5: 0 28px 75px var(--shadow-color);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --transition-colors: background 0.15s ease, color 0.15s ease;
+  --transition-control: background 0.15s ease, color 0.15s ease, border-color 0.15s ease,
+  box-shadow 0.2s ease;
+  --transition-surface: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+  --disabled-opacity: 0.4;
+
+  color-scheme: dark;
 }
 
+// The light theme rewrites the same tokens; nothing in the components knows which one is active.
+// The translucent washes above are shared: an alpha over an accent colour reads correctly on a
+// light surface too, which is why they are not duplicated here.
 html[data-theme="light"] {
   --bg-primary: #f7f2ea;
   --bg-secondary: #efe6da;
@@ -64,6 +154,7 @@ html[data-theme="light"] {
   --bg-pill: rgba(0, 0, 0, 0.05);
   --bg-input-strong: rgba(255, 253, 250, 0.96);
   --bg-panel: rgba(255, 250, 244, 0.8);
+  --bg-deep: rgba(255, 252, 247, 0.98);
   --overlay: rgba(43, 33, 25, 0.35);
 
   --text-primary: #2b2119;
@@ -74,6 +165,8 @@ html[data-theme="light"] {
   --border-color: rgba(120, 72, 30, 0.18);
   --border-color-hover: rgba(180, 92, 28, 0.45);
   --border-color-focus: #c85a15;
+  --border-color-strong: rgba(120, 72, 30, 0.3);
+  --border-color-faint: rgba(120, 72, 30, 0.1);
 
   --accent-primary: #d9641a;
   --accent-secondary: #b9520f;
@@ -82,12 +175,18 @@ html[data-theme="light"] {
   --success: #0f8a5f;
   --warning: #a86a00;
   --danger: #c43d3d;
+  --info: #1d4ed8;
   --scrollbar-thumb: rgba(160, 90, 30, 0.25);
   --scrollbar-thumb-hover: rgba(160, 90, 30, 0.4);
+
+  --shadow-color: rgba(43, 33, 25, 0.18);
 
   color-scheme: light;
 }
 
+// Without a language of its own, Japanese text gets drawn with a Chinese face (and the other way
+// round), which shows up as missing or oddly thin glyphs. Noto first: the bundled Latin font makes
+// the interface look the same everywhere, so the CJK face should not fall back to the OS vendor's.
 html:lang(zh-TW) {
   --font-cjk: "Noto Sans TC", "Microsoft JhengHei UI", "PingFang TC";
 }
@@ -146,6 +245,8 @@ html.window-rounded body {
   background-color: transparent;
 }
 
+// Motion: the interface animates page entries, menus and dialogs. Anyone who asked the OS to
+// reduce motion gets the end state instead of the transition.
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -155,6 +256,1119 @@ html.window-rounded body {
     transition-duration: 0.001ms !important;
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Shared animations
+//
+// Named with a `uc-` prefix because a @keyframes name is global: a component that happens to define
+// its own `pageIn` would silently replace one of these. The styled-components below the pages used
+// to carry four separate copies of the fade-from-below that opens a view.
+// ---------------------------------------------------------------------------------------------
+
+@keyframes uc-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes uc-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes uc-header-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+// The menu pair is one animation with the offset flipped: `down` menus drop in from above, `up`
+// ones rise from below, so the name is the only difference.
+@keyframes uc-menu-down {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes uc-menu-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes uc-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes uc-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+// Draws attention to a status dot without moving anything around it. The online dot and the update
+// dot were the same animation with different spreads.
+@keyframes uc-pulse-accent {
+  0%, 100% {
+    box-shadow: 0 0 0 0 var(--accent-glow-soft);
+  }
+  50% {
+    box-shadow: 0 0 0 4px transparent;
+  }
+}
+
+// The dot on the version line breathes wider, because it is the only thing on the footer asking to
+// be clicked.
+@keyframes uc-pulse-accent-wide {
+  0%, 100% {
+    box-shadow: 0 0 0 3px var(--accent-ring), 0 0 8px var(--accent-glow-soft);
+  }
+  50% {
+    box-shadow: 0 0 0 4px var(--accent-ring-strong), 0 0 14px var(--accent-glow-strong);
+  }
+}
+
+@keyframes uc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+// The sheen crossing a progress fill, so a slow transfer still looks alive.
+@keyframes uc-sheen {
+  from {
+    transform: translateX(-130%) skewX(-14deg);
+  }
+  to {
+    transform: translateX(360%) skewX(-14deg);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Surfaces
+// ---------------------------------------------------------------------------------------------
+
+// The translucent chrome the title bar, the sidebar and the header sit on. They differ only in
+// which border side closes them off, so the blur and the fallback colour live here.
+.glass {
+  background: var(--bg-panel);
+  backdrop-filter: blur(14px);
+}
+
+.glass--strong {
+  background: var(--bg-titlebar);
+  backdrop-filter: blur(18px);
+}
+
+// The panel every settings group, device column and dialog body sits on. Padding is not part of it:
+// most of these are lists and rows that space themselves, so a padded one asks for `--pad`.
+.card {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  transition: var(--transition-surface);
+}
+
+.card--pad {
+  padding: 16px 18px;
+}
+
+.card--stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+// A card that reacts to the pointer: only the ones the user can act on in place.
+.card--hover:hover {
+  border-color: var(--border-color-hover);
+  background: var(--bg-card-hover);
+}
+
+// A card whose children are edge-to-edge (rows, a scroll area) and must not escape its corners.
+.card--flush {
+  padding: 0;
+  overflow: hidden;
+}
+
+// A quieter card: no lift, no blur, for the pane nested inside another card.
+.card--flat {
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+// The card that lifts when it has something the user should act on, like a newer build.
+.card--accent {
+  border-color: var(--accent-line-hover);
+  background: linear-gradient(135deg, var(--accent-tint), var(--danger-faint));
+  box-shadow: 0 8px 24px var(--accent-faint);
+}
+
+// The shell every full-page view sits in. It fades in on mount, which is exactly when the page
+// changes, so switching pages gets a transition for free.
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: uc-page-enter 0.18s var(--ease-out);
+}
+
+// Painted with the brand gradient but not shaped like a control: the app mark, the switch track and
+// the progress fill.
+.brand-fill {
+  background: var(--accent-gradient);
+  color: var(--text-on-accent);
+}
+
+.brand-glow {
+  box-shadow: 0 0 14px var(--accent-ring);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Menus
+// ---------------------------------------------------------------------------------------------
+
+// Every floating list is this surface. A menu is out of flow, so it carries its own elevation
+// instead of inheriting one from the card it was opened from.
+.menu {
+  min-width: 150px;
+  padding: 4px;
+  border: 1px solid var(--border-color-hover);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+  box-shadow: var(--elev-3);
+}
+
+.menu--blurred {
+  background: var(--bg-card);
+  backdrop-filter: blur(12px);
+}
+
+// Direction of the open animation: the menu grows away from its trigger.
+.menu--down {
+  transform-origin: top;
+  animation: uc-menu-down 0.16s var(--ease-out);
+}
+
+.menu--up {
+  transform-origin: bottom;
+  animation: uc-menu-up 0.16s var(--ease-out);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  transition: var(--transition-colors);
+}
+
+.menu-item:hover {
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+
+.menu-item.is-active {
+  background: var(--accent-wash);
+  color: var(--accent-primary);
+}
+
+.menu-item:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+}
+
+// Keyboard focus: one ring for the interactive shared classes that do not paint their own frame.
+// `.btn`, `.nav-item` and `.input` declare theirs above/below; a menu row and a chip would
+// otherwise fall back to the engine's outline.
+.chip:focus-visible,
+.menu-item:focus-visible {
+  outline: 2px solid var(--border-color-focus);
+  outline-offset: 1px;
+}
+
+.menu-item--mono {
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Buttons
+// ---------------------------------------------------------------------------------------------
+
+// Dense by default: this interface is read at 1180px wide and most of its labels are 10-11px, so
+// the bare `.btn` is the row action and `--lg` is the one call to action on a page.
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--transition-control);
+}
+
+.btn:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--border-color-focus);
+  outline-offset: 1px;
+}
+
+// The primary action: the brand gradient. A gradient cannot be interpolated, so the hover motion
+// is a brightness lift and the glow, never a background transition.
+.btn--primary {
+  border-color: transparent;
+  background: var(--accent-gradient);
+  color: var(--text-on-accent);
+  font-weight: 600;
+  box-shadow: 0 0 14px var(--accent-ring);
+}
+
+.btn--primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.btn--primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn--primary:disabled {
+  box-shadow: none;
+}
+
+// Everything that is an outlined action rather than the main one.
+.btn--ghost {
+  border-color: var(--border-color);
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.btn--ghost:hover:not(:disabled) {
+  border-color: var(--border-color-hover);
+  color: var(--text-primary);
+}
+
+// A neutral action that turns destructive only under the pointer: the "reject" half of a confirm
+// pair, where painting it red at rest would compete with the primary action beside it.
+.btn--ghost.is-destructive:hover:not(:disabled) {
+  border-color: var(--danger-line-hover);
+  color: var(--danger);
+}
+
+// The brand tint: a secondary action that still belongs to the accent, such as pairing a device or
+// downloading a release.
+.btn--accent {
+  border-color: var(--accent-line);
+  background: var(--accent-tint);
+  color: var(--accent-primary);
+}
+
+.btn--accent:hover:not(:disabled) {
+  border-color: var(--accent-line-strong);
+  background: var(--accent-wash-hover);
+  transform: translateY(-1px);
+}
+
+.btn--accent:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+// Destructive. The armed step is for a button that is about to throw something away and is asking
+// for the second click.
+.btn--danger {
+  border-color: var(--danger-line);
+  background: var(--danger-tint);
+  color: var(--danger);
+}
+
+.btn--danger:hover:not(:disabled) {
+  border-color: var(--danger-line-hover);
+  background: var(--danger-tint-hover);
+  color: var(--danger);
+}
+
+.btn--danger.is-armed {
+  border-color: var(--danger-line-strong);
+  background: var(--danger-tint-strong);
+}
+
+// A button-shaped icon with no frame until it is hovered: a row's copy or remove glyph.
+.btn--icon {
+  display: grid;
+  place-items: center;
+  gap: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-color: transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+}
+
+.btn--icon:hover:not(:disabled) {
+  border-color: var(--border-color);
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+
+.btn--icon.is-danger:hover:not(:disabled) {
+  border-color: var(--danger-line);
+  background: var(--danger-faint);
+  color: var(--danger);
+}
+
+// Sizes. `xs` is a glyph beside a value, `sm` a dense row action, and the bare `.btn` the form
+// default; `lg` is the single call to action at the top of a page.
+.btn--xs {
+  height: 22px;
+  padding: 0 7px;
+  font-size: 9.5px;
+}
+
+.btn--sm {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 10px;
+}
+
+.btn--lg {
+  height: 34px;
+  padding: 0 16px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+// An icon button that keeps the icon button's frame but the size of a glyph.
+.btn--icon.btn--sm {
+  width: 22px;
+  height: 22px;
+}
+
+.btn--icon.btn--lg {
+  width: 32px;
+  height: 32px;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Form controls
+// ---------------------------------------------------------------------------------------------
+
+// An input with an icon drawn inside it. The icon is positioned by the wrapper here, so the input's
+// left padding and the icon's offset cannot drift apart.
+.field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.field > svg {
+  position: absolute;
+  left: 9px;
+  pointer-events: none;
+  color: var(--text-muted);
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  outline: none;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 11px;
+  transition: var(--transition-control);
+}
+
+.input::placeholder {
+  color: var(--text-muted);
+}
+
+.input:focus {
+  border-color: var(--border-color-focus);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.input:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+// Room for the icon drawn by the `.field` wrapper.
+.input--icon {
+  padding-left: 30px;
+}
+
+.input--sm {
+  padding: 4px 7px;
+  font-size: 10px;
+}
+
+.input--lg {
+  padding: 9px 12px;
+  font-size: 12.5px;
+}
+
+.input--lg.input--icon {
+  padding-left: 36px;
+}
+
+.input--mono {
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+// Borderless until focused, for a value read or edited in place inside a row.
+.input--inline {
+  width: auto;
+  padding: 2px 5px;
+  border-color: transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  font-family: var(--font-mono);
+}
+
+.input--inline:focus {
+  border-color: var(--border-color-focus);
+  background: var(--bg-input);
+  box-shadow: none;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Feedback
+// ---------------------------------------------------------------------------------------------
+
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.banner--danger {
+  border-color: var(--danger-line);
+  background: var(--danger-faint);
+  color: var(--danger);
+}
+
+.banner--warning {
+  border-color: var(--warning-line);
+  background: var(--warning-tint);
+  color: var(--warning);
+}
+
+.banner--success {
+  border-color: var(--success-line);
+  background: var(--success-tint);
+  color: var(--success);
+}
+
+.banner--info {
+  border-color: var(--border-color);
+  background: var(--bg-panel);
+  color: var(--text-muted);
+}
+
+// A standing note that is not a state, only an explanation: dashed, because it is not part of the
+// card's own frame.
+.banner--note {
+  border-style: dashed;
+  border-color: var(--border-color);
+  color: var(--text-muted);
+}
+
+// An inline line of text that follows a control, with no frame of its own.
+.note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.note--success {
+  color: var(--success);
+}
+
+.note--warning {
+  color: var(--warning);
+}
+
+.note--danger {
+  color: var(--danger);
+}
+
+// A count, a state or a unit attached to a value. One shape, the colour says what it means.
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 15px;
+  padding: 1px 5px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-pill);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.badge--pill {
+  border-radius: var(--radius-pill);
+  padding: 1px 6px;
+}
+
+.badge--outline {
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.badge--accent {
+  background: var(--accent-wash);
+  color: var(--accent-primary);
+}
+
+.badge--danger {
+  background: var(--danger-tint);
+  color: var(--danger);
+}
+
+.badge--warning {
+  background: var(--warning-tint);
+  color: var(--warning);
+}
+
+.badge--success {
+  background: var(--success-tint);
+  color: var(--success);
+}
+
+.badge--muted {
+  background: transparent;
+  padding: 0;
+  color: var(--text-muted);
+}
+
+// Status dots. One shape, the colour says what it means, and it never takes space from a label.
+.dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.dot--sm {
+  width: 5px;
+  height: 5px;
+}
+
+.dot--md {
+  width: 8px;
+  height: 8px;
+}
+
+.dot--accent {
+  background: var(--accent-primary);
+}
+
+.dot--ok {
+  background: var(--success);
+  box-shadow: 0 0 6px var(--success-glow);
+}
+
+.dot--warn {
+  background: var(--warning);
+}
+
+.dot--danger {
+  background: var(--danger);
+}
+
+.dot--live {
+  animation: uc-pulse-accent 2.4s ease-in-out infinite;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Navigation
+// ---------------------------------------------------------------------------------------------
+
+// A row the user selects: a sidebar page, a discovered device, an attribution entry. The settings
+// index draws its own stepped dot instead (see `.nav-item--rail`).
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: var(--transition-colors);
+}
+
+.nav-item:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+.nav-item.is-active {
+  background: var(--accent-tint);
+  color: var(--text-primary);
+}
+
+.nav-item.is-active:hover {
+  background: var(--accent-wash);
+}
+
+.nav-item:active {
+  transform: scale(0.99);
+}
+
+.nav-item:focus-visible {
+  outline: 2px solid var(--border-color-focus);
+  outline-offset: 1px;
+}
+
+// The bar the active row grows along its own edge. Separate from `.is-active` because the settings
+// index draws a stepped dot instead and must not get the bar as well.
+.nav-item--rail::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 2px;
+  height: 0;
+  border-radius: 2px;
+  background: var(--accent-primary);
+  transform: translateY(-50%);
+  transition: height 0.16s var(--ease-out);
+}
+
+.nav-item--rail.is-active::before {
+  height: 55%;
+}
+
+// A button that reads as a link.
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-primary);
+  font: inherit;
+  font-size: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.link-button:hover {
+  color: var(--accent-secondary);
+}
+
+.link-button--mono {
+  font-family: var(--font-mono);
+}
+
+// The quiet line at the bottom of a page: present, but not asking to be read.
+.link-button--muted {
+  color: var(--text-muted);
+  text-decoration-color: var(--border-color-hover);
+  text-underline-offset: 3px;
+}
+
+.link-button--muted:hover {
+  color: var(--accent-primary);
+  text-decoration-color: var(--accent-primary);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Empty states
+// ---------------------------------------------------------------------------------------------
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 12px;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+// Takes the height of the pane it sits in, so a column with nothing in it still reads as a column.
+.empty--fill {
+  flex: 1;
+}
+
+// The whole-page version: a dashed box that says the area is waiting for a first item.
+.empty--dashed {
+  border: 1px dashed var(--border-color-hover);
+  border-radius: var(--radius-md);
+}
+
+.empty--compact {
+  flex-direction: row;
+  gap: 7px;
+  padding: 10px;
+  font-size: 9.5px;
+  text-align: left;
+}
+
+// The line under a control that says its input is being read (scanning, loading).
+.empty--inline {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 7px;
+  padding: 10px;
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 9.5px;
+  text-align: left;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Overlays & dialogs
+// ---------------------------------------------------------------------------------------------
+
+// Everything a dialog is opened on top of. Blurred rather than only darkened: the page behind stays
+// legible enough to keep the user's place.
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--overlay);
+  backdrop-filter: blur(3px);
+  animation: uc-fade-in 0.18s ease;
+}
+
+// A panel opened from inside a dialog has to sit above it.
+.overlay--top {
+  z-index: 120;
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--border-color-hover);
+  border-radius: var(--radius-lg);
+  background: var(--bg-secondary);
+  box-shadow: var(--elev-4);
+  overflow: hidden;
+  animation: uc-dialog-in 0.2s var(--ease-out);
+}
+
+.dialog--wide {
+  width: min(1040px, 100%);
+}
+
+// The header every dialog opens with: what it is, and the way out.
+.dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.dialog-head h2,
+.dialog-head h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dialog-head p {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+// The custom tooltip. components/TooltipLayer moves every `title` in the document here as
+// `data-tooltip`, so one panel serves the whole interface and the engine's own box never appears.
+// It sits on the window instead of replacing it, and it does not take the pointer: the control
+// underneath must stay hoverable while its own panel is open.
+.tooltip {
+  position: fixed;
+  z-index: 5000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 5px 8px;
+  border: 1px solid var(--border-color-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-deep);
+  backdrop-filter: blur(12px);
+  box-shadow: var(--elev-3);
+  color: var(--text-primary);
+  pointer-events: none;
+  animation: uc-fade-in 0.14s ease-out;
+}
+
+.tooltip__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.tooltip__shortcut {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border: 1px solid var(--border-color-strong);
+  border-radius: var(--radius-xs);
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Typography
+// ---------------------------------------------------------------------------------------------
+
+// The name of the page, above its own content.
+.page-title {
+  color: var(--text-primary);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.page-subtitle {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+// A group's own heading inside a page, with its one-line explanation.
+.section-title {
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.section-subtitle {
+  margin-top: 1px;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+// The smallest heading there is: a category name over a list, in caps because it is a label and not
+// a sentence.
+.eyebrow {
+  display: block;
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.caption {
+  color: var(--text-muted);
+  font-size: 9.5px;
+  line-height: 1.55;
+}
+
+.caption--mono {
+  font-family: var(--font-mono);
+}
+
+// One line of machine-written metadata: a size, an address, a timestamp, a transfer state.
+.meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.meta--sm {
+  font-size: 8.5px;
+}
+
+.meta--lg {
+  font-size: 10px;
+}
+
+.meta--tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Utilities
+// ---------------------------------------------------------------------------------------------
+
+// Letting a long value fit is the normal case here: a path, a URL, a clipboard line. The four ways
+// of doing it are shared rather than re-declared per row.
+.truncate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clamp-2 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.break-all {
+  word-break: break-all;
+}
+
+.wrap-anywhere {
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.spin {
+  display: inline-flex;
+  animation: uc-spin 900ms linear infinite;
+}
+
+// Entry animations, as classes: a surface that mounts already knows which one it wants.
+.anim-page-enter {
+  animation: uc-page-enter 0.18s var(--ease-out);
+}
+
+.anim-header-enter {
+  animation: uc-header-enter 0.18s var(--ease-out);
+}
+
+.anim-fade-in {
+  animation: uc-fade-in 0.18s ease;
+}
+
+.anim-pop-in {
+  animation: uc-pop-in 0.16s var(--ease-out);
+}
+
+.anim-menu-down {
+  animation: uc-menu-down 0.16s var(--ease-out);
+}
+
+.anim-menu-up {
+  animation: uc-menu-up 0.16s var(--ease-out);
+}
+
+.anim-dialog-in {
+  animation: uc-dialog-in 0.2s var(--ease-out);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Scrollbar styling
+// ---------------------------------------------------------------------------------------------
 
 ::-webkit-scrollbar {
   width: 8px;
@@ -167,7 +1381,7 @@ html.window-rounded body {
 
 ::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 
   &:hover {
     background: var(--scrollbar-thumb-hover);

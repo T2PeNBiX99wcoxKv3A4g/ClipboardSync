@@ -274,7 +274,7 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
     };
 
     if (!settings) {
-        return <Loading>{t("loading_settings")}</Loading>;
+        return <div className="empty empty--fill mono">{t("loading_settings")}</div>;
     }
 
     return (
@@ -283,15 +283,15 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                 <Section id="settings-general" ref={(node) => {
                     sectionRefs.current.general = node;
                 }}>
-                    <SectionHead>
-                        <h2>{t("general")}</h2>
-                        <p>{t("how_clipboard_sync_looks_and_starts")}</p>
-                    </SectionHead>
-                    <Card>
+                    <div>
+                        <h2 className="section-title">{t("general")}</h2>
+                        <p className="section-subtitle">{t("how_clipboard_sync_looks_and_starts")}</p>
+                    </div>
+                    <div className="card">
                         <Field>
                             <FieldText>
                                 <label htmlFor="device-name">{t("device_name")}</label>
-                                <p>{t("the_name_the_other_devices_see")}</p>
+                                <p className="truncate">{t("the_name_the_other_devices_see")}</p>
                             </FieldText>
                             <TextInput
                                 id="device-name"
@@ -304,7 +304,7 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                         <Field>
                             <FieldText>
                                 <label htmlFor="language">{t("language")}</label>
-                                <p>{t("applies_to_the_interface_and_the_tray_menu")}</p>
+                                <p className="truncate">{t("applies_to_the_interface_and_the_tray_menu")}</p>
                             </FieldText>
                             <Dropdown
                                 label={t("language")}
@@ -317,7 +317,7 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                         <Field>
                             <FieldText>
                                 <label>{t("theme")}</label>
-                                <p>{t("applies_to_the_interface")}</p>
+                                <p className="truncate">{t("applies_to_the_interface")}</p>
                             </FieldText>
                             <Dropdown
                                 label={t("theme")}
@@ -330,7 +330,7 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                         <Field>
                             <FieldText>
                                 <label>{t("start_with_the_window_hidden")}</label>
-                                <p>{t("keep_clipboard_sync_in_the_tray_when_it_launches")}</p>
+                                <p className="truncate">{t("keep_clipboard_sync_in_the_tray_when_it_launches")}</p>
                             </FieldText>
                             <Toggle
                                 checked={settings.startHidden}
@@ -342,7 +342,7 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                         <Field>
                             <FieldText>
                                 <label>{t("launch_at_startup")}</label>
-                                <p>
+                                <p className="truncate">
                                     {startup?.supported === false
                                         ? t("this_platform_has_no_per_user_startup_entry")
                                         : t("start_clipboard_sync_when_you_sign_in")}
@@ -355,21 +355,21 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                                 onChange={toggleStartup}
                             />
                         </Field>
-                    </Card>
+                    </div>
                 </Section>
 
                 <Section id="settings-sync" ref={(node) => {
                     sectionRefs.current.sync = node;
                 }}>
-                    <SectionHead>
-                        <h2>{t("sync")}</h2>
-                        <p>{t("what_this_device_shares_with_its_paired_devices")}</p>
-                    </SectionHead>
-                    <Card>
+                    <div>
+                        <h2 className="section-title">{t("sync")}</h2>
+                        <p className="section-subtitle">{t("what_this_device_shares_with_its_paired_devices")}</p>
+                    </div>
+                    <div className="card">
                         <Field>
                             <FieldText>
                                 <label>{t("enable_syncing")}</label>
-                                <p>{t("turn_off_to_stay_paired_but_stop_sending_and_receiving")}</p>
+                                <p className="truncate">{t("turn_off_to_stay_paired_but_stop_sending_and_receiving")}</p>
                             </FieldText>
                             <Toggle
                                 checked={settings.syncEnabled}
@@ -380,7 +380,7 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                         <Field>
                             <FieldText>
                                 <label>{t("text_and_links")}</label>
-                                <p>{t("copying_text_or_a_url_sends_it_to_the_other_devices")}</p>
+                                <p className="truncate">{t("copying_text_or_a_url_sends_it_to_the_other_devices")}</p>
                             </FieldText>
                             <Toggle
                                 checked={settings.syncText}
@@ -392,7 +392,7 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                         <Field>
                             <FieldText>
                                 <label>{t("images")}</label>
-                                <p>{t("copying_an_image_sends_it_to_the_other_devices")}</p>
+                                <p className="truncate">{t("copying_an_image_sends_it_to_the_other_devices")}</p>
                             </FieldText>
                             <Toggle
                                 checked={settings.syncImages}
@@ -404,7 +404,7 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                         <Field>
                             <FieldText>
                                 <label>{t("files_and_folders")}</label>
-                                <p>{t("copying_files_or_folders_sends_them_to_the_other_devices")}</p>
+                                <p className="truncate">{t("copying_files_or_folders_sends_them_to_the_other_devices")}</p>
                             </FieldText>
                             <Toggle
                                 checked={settings.syncFiles}
@@ -416,7 +416,7 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                         <Field>
                             <FieldText>
                                 <label htmlFor="image-limit">{t("image_size_limit")}</label>
-                                <p>{t("images_larger_than_this_are_skipped")}</p>
+                                <p className="truncate">{t("images_larger_than_this_are_skipped")}</p>
                             </FieldText>
                             <SizeRow>
                                 <NumberInput
@@ -427,13 +427,13 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                                     type="number"
                                     value={settings.maxImageMb}
                                 />
-                                <Unit>MB</Unit>
+                                <span className="meta">MB</span>
                             </SizeRow>
                         </Field>
                         <Field>
                             <FieldText>
                                 <label htmlFor="file-limit">{t("file_size_limit")}</label>
-                                <p>{t("one_copied_selection_larger_than_this_is_skipped")}</p>
+                                <p className="truncate">{t("one_copied_selection_larger_than_this_is_skipped")}</p>
                             </FieldText>
                             <SizeRow>
                                 <NumberInput
@@ -444,13 +444,13 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                                     type="number"
                                     value={settings.maxFileMb}
                                 />
-                                <Unit>MB</Unit>
+                                <span className="meta">MB</span>
                             </SizeRow>
                         </Field>
                         <Field>
                             <FieldText>
                                 <label htmlFor="blob-directory">{t("blob_storage_folder")}</label>
-                                <p>{t("leave_empty_to_use_the_app_data_folder_changing_it_moves_existing_blobs")}</p>
+                                <p className="truncate">{t("leave_empty_to_use_the_app_data_folder_changing_it_moves_existing_blobs")}</p>
                             </FieldText>
                             <PathInput
                                 id="blob-directory"
@@ -459,22 +459,22 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                                 value={settings.blobDirectory}
                             />
                         </Field>
-                    </Card>
-                    <Note>{t("images_are_shared_as_png_files_and_folders_are_copied_recursively")}</Note>
+                    </div>
+                    <p className="caption">{t("images_are_shared_as_png_files_and_folders_are_copied_recursively")}</p>
                 </Section>
 
                 <Section id="settings-history" ref={(node) => {
                     sectionRefs.current.history = node;
                 }}>
-                    <SectionHead>
-                        <h2>{t("history")}</h2>
-                        <p>{t("the_local_record_of_clipboard_items")}</p>
-                    </SectionHead>
-                    <Card>
+                    <div>
+                        <h2 className="section-title">{t("history")}</h2>
+                        <p className="section-subtitle">{t("the_local_record_of_clipboard_items")}</p>
+                    </div>
+                    <div className="card">
                         <Field>
                             <FieldText>
                                 <label>{t("clear_history")}</label>
-                                <p>{t("this_only_clears_history_the_system_clipboard_is_not_changed")}</p>
+                                <p className="truncate">{t("this_only_clears_history_the_system_clipboard_is_not_changed")}</p>
                             </FieldText>
                             {!confirmClear ? (
                                 <GhostButton disabled={clearing} onClick={() => setConfirmClear(true)} type="button">
@@ -505,7 +505,7 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                         <Field>
                             <FieldText>
                                 <label htmlFor="history-limit">{t("items_to_keep")}</label>
-                                <p>{t("older_items_are_removed_once_the_limit_is_reached")}</p>
+                                <p className="truncate">{t("older_items_are_removed_once_the_limit_is_reached")}</p>
                             </FieldText>
                             <NumberInput
                                 id="history-limit"
@@ -516,16 +516,16 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                                 value={settings.historyLimit}
                             />
                         </Field>
-                    </Card>
+                    </div>
                 </Section>
 
                 <Section id="settings-about" ref={(node) => {
                     sectionRefs.current.about = node;
                 }}>
-                    <SectionHead>
-                        <h2>{t("about")}</h2>
-                        <p>{t("the_build_running_on_this_device")}</p>
-                    </SectionHead>
+                    <div>
+                        <h2 className="section-title">{t("about")}</h2>
+                        <p className="section-subtitle">{t("the_build_running_on_this_device")}</p>
+                    </div>
                     <UpdateCard $available={updateState?.available ?? false}>
                         <UpdateSummary>
                             <UpdateStatus $available={updateState?.available ?? false}>
@@ -547,7 +547,7 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                         <UpdateActions>
                             <GhostButton disabled={updateBusy} onClick={checkUpdate} type="button">
                                 {updateBusy
-                                    ? <Spin><RefreshIcon size={12}/></Spin>
+                                    ? <span className="spin"><RefreshIcon size={12}/></span>
                                     : <RefreshIcon size={12}/>}
                                 {updateBusy ? t("checking") : t("check_for_updates")}
                             </GhostButton>
@@ -566,18 +566,18 @@ export function SettingsPage({info, focusSection, onSectionFocused, onInstallUpd
                             )}
                         </UpdateActions>
                     </UpdateCard>
-                    <Card>
+                    <div className="card">
                         <Field>
                             <FieldText>
                                 <label>{t("logs")}</label>
-                                <p>{info?.logDirectory || t("only_available_in_the_desktop_app")}</p>
+                                <p className="truncate">{info?.logDirectory || t("only_available_in_the_desktop_app")}</p>
                             </FieldText>
                             <GhostButton onClick={() => void openLogsFolder().catch(() => undefined)} type="button">
                                 <FolderIcon size={13}/>
                                 {t("open_logs")}
                             </GhostButton>
                         </Field>
-                    </Card>
+                    </div>
                 </Section>
 
                 <AttributionLink onClick={() => setAttributionOpen(true)} type="button">
@@ -670,15 +670,10 @@ const Toc = styled.nav`
     padding: 4px 0 8px;
 `;
 
-const TocLabel = styled.span`
-    display: block;
+/** The shared eyebrow, indented to line up with the rail's labels. */
+const TocLabel = styled.span.attrs({className: "eyebrow"})`
     margin-bottom: 8px;
     padding-left: 14px;
-    font-size: 8.5px;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--text-muted);
 `;
 
 const TocList = styled.div`
@@ -706,14 +701,14 @@ const TocItem = styled.button<{ $active: boolean }>`
     padding: 6px 6px 6px 14px;
     border: 0;
     border-radius: var(--radius-sm);
-    background: ${({$active}) => $active ? "rgba(255, 138, 61, 0.1)" : "transparent"};
+    background: ${({$active}) => $active ? "var(--accent-tint)" : "transparent"};
     color: ${({$active}) => $active ? "var(--accent-primary)" : "var(--text-muted)"};
     font: inherit;
     font-size: 10.5px;
     text-align: left;
     white-space: nowrap;
     cursor: pointer;
-    transition: color 120ms ease, background 120ms ease;
+    transition: var(--transition-colors);
 
     &::before {
         content: "";
@@ -733,7 +728,7 @@ const TocItem = styled.button<{ $active: boolean }>`
         &::before {
             border-color: var(--accent-primary);
             background: var(--accent-primary);
-            box-shadow: 0 0 0 3px rgba(255, 138, 61, 0.16);
+            box-shadow: 0 0 0 3px var(--accent-ring);
         }
     `}
     &:hover {
@@ -745,30 +740,6 @@ const TocItem = styled.button<{ $active: boolean }>`
         outline: 2px solid var(--border-color-focus);
         outline-offset: 1px;
     }
-`;
-
-const SectionHead = styled.div`
-    h2 {
-        font-size: 13px;
-        font-weight: 600;
-    }
-
-    p {
-        margin-top: 1px;
-        font-size: 10px;
-        color: var(--text-muted);
-    }
-`;
-
-const Card = styled.div`
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    background: var(--bg-card);
-`;
-
-const Note = styled.p`
-    font-size: 9.5px;
-    color: var(--text-muted);
 `;
 
 const Field = styled.div`
@@ -796,38 +767,24 @@ const FieldText = styled.div`
     }
 
     p {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
         font-size: 9.5px;
         color: var(--text-muted);
     }
 `;
 
-const TextInput = styled.input`
+/** The settings' own field width; frame, focus ring and disabled state are `.input`. */
+const TextInput = styled.input.attrs({className: "input"})`
     width: 220px;
-    padding: 6px 9px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    outline: 0;
-    background: var(--bg-input);
-    color: var(--text-primary);
-    font-size: 11px;
-
-    &:focus {
-        border-color: var(--border-color-focus);
-    }
 `;
 
-const NumberInput = styled(TextInput)`
+/** A number stays at the input's type size; only the digits get the mono face. */
+const NumberInput = styled.input.attrs({className: "input mono"})`
     width: 92px;
-    font-family: var(--font-mono);
 `;
 
-const PathInput = styled(TextInput)`
+/** A path is read character by character, so it drops to the shared mono step. */
+const PathInput = styled.input.attrs({className: "input input--mono"})`
     width: 280px;
-    font-family: var(--font-mono);
-    font-size: 10px;
 `;
 
 const UpdateActions = styled.div`
@@ -837,31 +794,15 @@ const UpdateActions = styled.div`
     flex-shrink: 0;
 `;
 
-/** The dot breathes while a newer build is published, so the card reads as actionable. */
-const updatePulse = keyframes`
-    0%, 100% {
-        box-shadow: 0 0 0 3px rgba(255, 138, 61, 0.14), 0 0 8px rgba(255, 138, 61, 0.45);
-    }
-    50% {
-        box-shadow: 0 0 0 4px rgba(255, 138, 61, 0.22), 0 0 14px rgba(255, 138, 61, 0.7);
-    }
-`;
-
 /** The Updates card lifts out of the page when the published build is newer than this one. */
-const UpdateCard = styled.div<{ $available: boolean }>`
+const UpdateCard = styled.div.attrs<{ $available: boolean }>((props) => ({
+    className: props.$available ? "card card--accent" : "card",
+}))`
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 24px;
     padding: 16px;
-    border: 1px solid ${({$available}) => $available ? "rgba(255, 138, 61, 0.55)" : "var(--border-color)"};
-    border-radius: var(--radius-md);
-    background: ${({$available}) => $available
-            ? "linear-gradient(135deg, rgba(255, 138, 61, 0.12), rgba(255, 107, 107, 0.05))"
-            : "var(--bg-card)"};
-    box-shadow: ${({$available}) => $available
-            ? "0 0 0 1px rgba(255, 138, 61, 0.08), 0 8px 24px rgba(255, 138, 61, 0.08)"
-            : "none"};
 `;
 
 const UpdateSummary = styled.div`
@@ -880,20 +821,15 @@ const UpdateStatus = styled.div<{ $available: boolean }>`
     color: ${({$available}) => $available ? "var(--text-primary)" : "var(--text-secondary)"};
 `;
 
-const StatusDot = styled.span<{ $available: boolean }>`
-    width: 8px;
-    height: 8px;
-    flex-shrink: 0;
-    border-radius: 50%;
-    background: ${({$available}) => $available ? "var(--accent-primary)" : "var(--text-muted)"};
-    animation: ${({$available}) => $available ? updatePulse : "none"} 2s ease-in-out infinite;
+/** Filled and breathing while a newer build is published, calm otherwise. */
+const StatusDot = styled.span.attrs<{ $available: boolean }>((props) => ({
+    className: props.$available ? "dot dot--md dot--accent" : "dot dot--md",
+}))`
+    animation: ${({$available}) => $available ? "uc-pulse-accent-wide 2s ease-in-out infinite" : "none"};
 `;
 
-const UpdateCurrent = styled.span`
+const UpdateCurrent = styled.span.attrs({className: "meta"})`
     padding-left: 17px;
-    font-family: var(--font-mono);
-    font-size: 9.5px;
-    color: var(--text-muted);
 `;
 
 const SizeRow = styled.div`
@@ -902,64 +838,25 @@ const SizeRow = styled.div`
     gap: 6px;
 `;
 
-const Unit = styled.span`
-    font-family: var(--font-mono);
-    font-size: 9.5px;
-    color: var(--text-muted);
-`;
-
-const spin = keyframes`
-    to {
-        transform: rotate(360deg);
-    }
-`;
-
-/** Turns the refresh icon while the host is reading the published version. */
-const Spin = styled.span`
-    display: inline-flex;
-    animation: ${spin} 900ms linear infinite;
-`;
-
-const GhostButton = styled.button`
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+/** A dense ghost action: `.btn--ghost` for the frame, this for the 9.5px label. */
+const GhostButton = styled.button.attrs({className: "btn btn--ghost"})`
     flex-shrink: 0;
     padding: 5px 9px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text-secondary);
-    font: inherit;
     font-size: 9.5px;
-    cursor: pointer;
-
-    &:hover {
-        border-color: var(--border-color-hover);
-        color: var(--text-primary);
-    }
 `;
 
-const ReleaseButton = styled(GhostButton)`
-    border-color: rgba(255, 138, 61, 0.5);
-    background: rgba(255, 138, 61, 0.14);
-    color: var(--text-primary);
-
-    &:hover:not(:disabled) {
-        border-color: var(--accent-primary);
-        background: rgba(255, 138, 61, 0.22);
-    }
+/** The download action of a newer build: the same size, painted with the accent. */
+const ReleaseButton = styled.button.attrs({className: "btn btn--accent"})`
+    flex-shrink: 0;
+    padding: 5px 9px;
+    font-size: 9.5px;
 `;
 
-const ClearConfirm = styled.div`
-    display: flex;
+const ClearConfirm = styled.div.attrs({className: "banner banner--danger"})`
     align-items: center;
     justify-content: space-between;
     gap: 16px;
     padding: 10px 12px;
-    border: 1px solid rgba(255, 107, 107, 0.24);
-    border-radius: var(--radius-sm);
-    background: rgba(255, 107, 107, 0.06);
 `;
 
 const ClearText = styled.div`
@@ -971,58 +868,21 @@ const ClearText = styled.div`
         font-size: 10.5px;
         color: var(--text-primary);
     }
-
-    span {
-        font-size: 9.5px;
-        color: var(--text-muted);
-    }
 `;
 
-const DangerButton = styled.button`
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+const DangerButton = styled.button.attrs({className: "btn btn--danger"})`
     padding: 5px 9px;
-    border: 1px solid rgba(255, 107, 107, 0.45);
-    border-radius: var(--radius-sm);
-    background: rgba(255, 107, 107, 0.12);
-    color: var(--danger);
-    font: inherit;
     font-size: 9.5px;
-    cursor: pointer;
-
-    &:hover:not(:disabled) {
-        background: rgba(255, 107, 107, 0.2);
-        color: var(--text-primary);
-    }
-
-    &:disabled {
-        opacity: 0.4;
-        cursor: default;
-    }
 `;
 
 /** A quiet line at the bottom of the settings that opens the open-source notices. */
-const AttributionLink = styled.button`
+const AttributionLink = styled.button.attrs({className: "link-button link-button--muted"})`
     display: inline-flex;
     align-items: center;
     gap: 5px;
     align-self: flex-start;
     padding: 2px 0;
-    border: 0;
-    background: transparent;
-    color: var(--text-muted);
-    font: inherit;
     font-size: 10px;
-    text-decoration: underline;
-    text-decoration-color: var(--border-color-hover);
-    text-underline-offset: 3px;
-    cursor: pointer;
-
-    &:hover {
-        color: var(--accent-primary);
-        text-decoration-color: var(--accent-primary);
-    }
 `;
 
 const SaveBar = styled.div`
@@ -1036,20 +896,14 @@ const SaveBar = styled.div`
     background: linear-gradient(to top, var(--bg-primary) 70%, transparent);
 `;
 
-const Status = styled.div`
+const Status = styled.div.attrs({className: "meta"})`
     display: flex;
-    align-items: center;
-    font-family: var(--font-mono);
-    font-size: 9.5px;
-    color: var(--text-muted);
 `;
 
-const Notice = styled.span<{ $ok: boolean }>`
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    color: ${({$ok}) => $ok ? "var(--success)" : "var(--danger)"};
-`;
+/** The save result: the same line, in the status colour of that outcome. */
+const Notice = styled.span.attrs<{ $ok: boolean }>((props) => ({
+    className: props.$ok ? "note note--success" : "note note--danger",
+}))``;
 
 const Actions = styled.div`
     display: flex;
@@ -1077,83 +931,36 @@ const discardIn = keyframes`
 
 const discardGlow = keyframes`
     from {
-        box-shadow: 0 0 0 0 rgba(255, 107, 107, 0.4);
+        box-shadow: 0 0 0 0 var(--danger-glow);
     }
     to {
-        box-shadow: 0 0 0 9px rgba(255, 107, 107, 0);
+        box-shadow: 0 0 0 9px transparent;
     }
 `;
 
-const GhostAction = styled.button`
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+const GhostAction = styled.button.attrs({className: "btn btn--ghost"})`
     padding: 6px 11px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text-secondary);
-    font: inherit;
     font-size: 10px;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: border-color 120ms ease, color 120ms ease, opacity 120ms ease;
-
-    &:hover:not(:disabled) {
-        border-color: var(--border-color-hover);
-        color: var(--text-primary);
-    }
-
-    &:disabled {
-        opacity: 0.35;
-        cursor: default;
-    }
 `;
 
-const DiscardAction = styled(GhostAction)`
-    border-color: rgba(255, 107, 107, 0.35);
+/** Slide in with the spring, then throw one short red ring: the click is reversible. */
+const DiscardAction = styled.button.attrs({className: "btn btn--ghost"})`
+    padding: 6px 11px;
+    font-size: 10px;
+    border-color: var(--danger-line);
     color: var(--danger);
     transform-origin: right center;
     will-change: transform, opacity;
-    animation: ${discardIn} 260ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    animation: ${discardIn} 260ms var(--ease-spring),
     ${discardGlow} 650ms ease-out 80ms;
 
     &:hover:not(:disabled) {
-        border-color: rgba(255, 107, 107, 0.6);
+        border-color: var(--danger-line-hover);
         color: var(--danger);
     }
 `;
 
-const SaveButton = styled.button`
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+const SaveButton = styled.button.attrs({className: "btn btn--primary"})`
     padding: 7px 14px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: var(--accent-gradient);
-    color: var(--text-on-accent);
-    font: inherit;
     font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: filter 140ms ease, opacity 140ms ease;
-
-    &:hover:not(:disabled) {
-        filter: brightness(1.08);
-    }
-
-    &:disabled {
-        opacity: 0.35;
-        cursor: default;
-    }
-`;
-
-const Loading = styled.div`
-    display: grid;
-    flex: 1;
-    place-items: center;
-    font-family: var(--font-mono);
-    font-size: 10px;
-    color: var(--text-muted);
 `;

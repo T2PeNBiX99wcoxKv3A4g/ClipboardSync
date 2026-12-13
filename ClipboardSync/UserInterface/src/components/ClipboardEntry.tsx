@@ -104,7 +104,7 @@ export function ClipboardEntry({item, copied, onCopy}: ClipboardEntryProps) {
                     {item.files.slice(0, 4).map((file) => (
                         <FileRow key={file.path}>
                             {file.directory ? <FolderIcon size={11}/> : <FileIcon size={11}/>}
-                            <FileName title={file.path}>{file.path}</FileName>
+                            <span className="truncate" title={file.path}>{file.path}</span>
                             {!file.directory && <FileSize>{formatSize(file.size)}</FileSize>}
                         </FileRow>
                     ))}
@@ -125,8 +125,8 @@ export function ClipboardEntry({item, copied, onCopy}: ClipboardEntryProps) {
                     <Dot/>
                     {t(status)}
                     {percent !== null && (item.status === "sending" || item.status === "receiving") &&
-                        <Percent>{percent}%</Percent>}
-                    {showCount && <Count>{count}</Count>}
+                        <span className="badge badge--accent">{percent}%</span>}
+                    {showCount && <span className="badge">{count}</span>}
                 </Status>
 
                 <Direction>
@@ -156,12 +156,21 @@ function kindColor(kind: ClipboardKind): string {
         case "link":
             return "var(--accent-primary)";
         case "image":
-            return "#3b82f6";
+            return "var(--info)";
         case "file":
             return "var(--warning)";
         default:
             return "var(--text-secondary)";
     }
+}
+
+/**
+ * The tint behind the kind icon. It used to be an alpha suffix appended to the kind colour, which
+ * only produces valid CSS for a hex value: of the four kinds only the image icon ever painted a
+ * wash. The image therefore keeps its tint and the others keep the transparent box they show today.
+ */
+function kindWash(kind: ClipboardKind): string {
+    return kind === "image" ? "var(--info-tint)" : "transparent";
 }
 
 function statusColor(status: TransferStatus): string {
@@ -178,7 +187,7 @@ function statusColor(status: TransferStatus): string {
         case "retrying":
             return "var(--danger)";
         case "received":
-            return "#3b82f6";
+            return "var(--info)";
         default:
             return "var(--danger)";
     }
@@ -253,7 +262,7 @@ const PreviewPlaceholder = styled.div`
     width: 100%;
     height: 100%;
     color: var(--text-muted);
-    background: linear-gradient(135deg, rgba(96, 165, 250, 0.08), rgba(255, 138, 61, 0.04));
+    background: linear-gradient(135deg, var(--info-faint), var(--accent-faint));
 `;
 
 const FileList = styled.div`
@@ -266,13 +275,13 @@ const FileList = styled.div`
     background: var(--bg-media-soft);
 `;
 
-const FileRow = styled.div`
+// Brighter than the shared `.meta` line, because the path is this row's value and not its label.
+const FileRow = styled.div.attrs({className: "mono"})`
     display: flex;
     align-items: center;
     gap: 6px;
     min-width: 0;
     color: var(--text-secondary);
-    font-family: var(--font-mono);
     font-size: 8.5px;
 
     svg {
@@ -281,31 +290,22 @@ const FileRow = styled.div`
     }
 `;
 
-const FileName = styled.span`
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-`;
-
 const FileSize = styled.span`
     margin-left: auto;
     color: var(--text-muted);
 `;
 
-const More = styled.span`
+const More = styled.span.attrs({className: "meta meta--sm"})`
     padding-left: 17px;
-    color: var(--text-muted);
-    font-family: var(--font-mono);
-    font-size: 8.5px;
 `;
 
-const Kind = styled.span<{ $kind: ClipboardKind }>`    display: grid;
+const Kind = styled.span<{ $kind: ClipboardKind }>`
+    display: grid;
     place-items: center;
     width: 26px;
     height: 26px;
-    border-radius: 7px;
-    background: ${({$kind}) => `${kindColor($kind)}1a`};
+    border-radius: var(--radius-sm);
+    background: ${({$kind}) => kindWash($kind)};
     color: ${({$kind}) => kindColor($kind)};
 `;
 
@@ -316,26 +316,16 @@ const Text = styled.div`
     min-width: 0;
 `;
 
-const Content = styled.span`
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+const Content = styled.span.attrs({className: "clamp-2 wrap-anywhere"})`
     font-size: 11px;
     line-height: 1.45;
     color: var(--text-primary);
-    overflow-wrap: anywhere;
 `;
 
-const Meta = styled.div`
+const Meta = styled.div.attrs({className: "meta meta--sm"})`
     display: flex;
-    align-items: center;
     gap: 7px;
     overflow: hidden;
-    font-family: var(--font-mono);
-    font-size: 8.5px;
-    color: var(--text-muted);
-    white-space: nowrap;
 
     span + span::before {
         content: "·";
@@ -344,24 +334,10 @@ const Meta = styled.div`
     }
 `;
 
-const CopyButton = styled.button<{ $active: boolean }>`
-    display: grid;
-    place-items: center;
+const CopyButton = styled.button.attrs<{ $active: boolean }>({className: "btn btn--icon"})`
     width: 24px;
     height: 24px;
-    padding: 0;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: transparent;
     color: ${({$active}) => $active ? "var(--accent-primary)" : "var(--text-muted)"};
-    cursor: pointer;
-    transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
-
-    &:hover {
-        border-color: var(--border-color);
-        background: var(--bg-card-hover);
-        color: ${({$active}) => $active ? "var(--accent-primary)" : "var(--text-primary)"};
-    }
 `;
 
 const Bottom = styled.div`
@@ -373,42 +349,15 @@ const Bottom = styled.div`
     border-top: 1px solid var(--border-color);
 `;
 
-const Status = styled.span<{ $status: TransferStatus }>`
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-family: var(--font-mono);
-    font-size: 8.5px;
+const Status = styled.span.attrs<{ $status: TransferStatus }>({className: "meta meta--sm"})`
     color: ${({$status}) => statusColor($status)};
 `;
 
-const Dot = styled.span`
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
+// The colour of the dot is the colour of the line it sits in.
+const Dot = styled.span.attrs({className: "dot dot--sm"})`
     background: currentColor;
 `;
 
-const Count = styled.span`
-    padding: 1px 4px;
-    border-radius: 3px;
-    background: var(--bg-pill);
-    color: var(--text-secondary);
-`;
-
-const Percent = styled.span`
-    padding: 1px 4px;
-    border-radius: 3px;
-    background: rgba(255, 138, 61, 0.12);
-    color: var(--accent-primary);
-`;
-
-const Direction = styled.span`
-    display: inline-flex;
-    align-items: center;
+const Direction = styled.span.attrs({className: "meta meta--sm"})`
     gap: 4px;
-    font-family: var(--font-mono);
-    font-size: 8px;
-    color: var(--text-muted);
-    white-space: nowrap;
 `;

@@ -27,18 +27,18 @@ export function AttributionPage({onClose}: { onClose: () => void }) {
                 onClick={(event) => event.stopPropagation()}
                 role="dialog"
             >
-                <Header>
+                <header className="dialog-head">
                     <HeaderText>
                         <TitleRow>
                             <h2>{t("open_source_attribution")}</h2>
-                            <Count>{t("count_open_source_projects", {count: ATTRIBUTIONS.length})}</Count>
+                            <span className="meta">{t("count_open_source_projects", {count: ATTRIBUTIONS.length})}</span>
                         </TitleRow>
                         <p>{t("open_source_licenses_for_the_libraries_clipboard_sync_uses")}</p>
                     </HeaderText>
                     <CloseButton onClick={onClose} title={t("close")} type="button">
                         <XIcon size={14}/>
                     </CloseButton>
-                </Header>
+                </header>
 
                 <AttributionBrowser/>
             </Panel>
@@ -46,85 +46,30 @@ export function AttributionPage({onClose}: { onClose: () => void }) {
     );
 }
 
-const Backdrop = styled.div`
-    position: fixed;
-    inset: 0;
+// Above the settings overlay this panel is opened from.
+const Backdrop = styled.div.attrs({className: "overlay"})`
     z-index: 200;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-    background: var(--overlay);
-    backdrop-filter: blur(3px);
 `;
 
-const Panel = styled.div`
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    width: min(1040px, 100%);
+// The shared dialog sets the frame, the elevation and the entry animation; only the height of a
+// panel that has to hold two scroll areas is its own.
+const Panel = styled.div.attrs({className: "dialog dialog--wide"})`
     height: min(82vh, 780px);
     max-height: 100%;
-    padding: 18px;
-    border: 1px solid var(--border-color-hover);
-    border-radius: var(--radius-lg);
-    background: var(--bg-secondary);
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
-`;
-
-const Header = styled.header`
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    flex-shrink: 0;
 `;
 
 const HeaderText = styled.div`
     display: flex;
     flex-direction: column;
     gap: 3px;
-
-    p {
-        font-size: 10.5px;
-        line-height: 1.55;
-        color: var(--text-muted);
-    }
 `;
 
 const TitleRow = styled.div`
     display: flex;
     align-items: baseline;
     gap: 8px;
-
-    h2 {
-        font-size: 14px;
-        font-weight: 600;
-    }
 `;
 
-const Count = styled.span`
-    font-family: var(--font-mono);
-    font-size: 9px;
-    color: var(--text-muted);
-`;
-
-const CloseButton = styled.button`
-    display: grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
+const CloseButton = styled.button.attrs({className: "btn btn--icon"})`
     flex-shrink: 0;
-    padding: 0;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text-muted);
-    cursor: pointer;
-
-    &:hover {
-        border-color: var(--border-color);
-        background: var(--bg-card-hover);
-        color: var(--text-primary);
-    }
 `;

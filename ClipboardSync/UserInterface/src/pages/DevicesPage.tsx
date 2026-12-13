@@ -1,5 +1,5 @@
 import {useEffect, useState} from "react";
-import styled, {css, keyframes} from "styled-components";
+import styled from "styled-components";
 import {useTranslation} from "@t2penbix99wcoxkv3a4g/photino-net-utils";
 import {
     type ClipboardItem,
@@ -38,15 +38,6 @@ interface DevicesPageProps {
 }
 
 const DEFAULT_PORT = 45456;
-
-const pulse = keyframes`
-    0%, 100% {
-        box-shadow: 0 0 0 0 rgba(255, 138, 61, 0.4);
-    }
-    50% {
-        box-shadow: 0 0 0 4px rgba(255, 138, 61, 0);
-    }
-`;
 
 /** All paired devices and the clipboard board each of them holds. */
 export function DevicesPage({copiedId, onCopy}: DevicesPageProps) {
@@ -200,11 +191,11 @@ export function DevicesPage({copiedId, onCopy}: DevicesPageProps) {
                                 </DeviceIcon>
                                 <DeviceInfo>
                                     <NameRow>
-                                        <strong>{device.name}</strong>
+                                        <strong className="truncate">{device.name}</strong>
                                         {device.self && <SelfBadge>{t("this_device")}</SelfBadge>}
                                     </NameRow>
                                     <StateLine>
-                                        <Dot $online={device.online}/>
+                                        <span className={device.online ? "dot dot--accent dot--live" : "dot"}/>
                                         {device.online ? t("online") : t("offline")}
                                         <span>·</span>
                                         {t("count_items", {count: items.length})}
@@ -223,7 +214,7 @@ export function DevicesPage({copiedId, onCopy}: DevicesPageProps) {
 
                             <ColumnBody>
                                 {items.length === 0 ? (
-                                    <Empty>{t("no_clipboard_items_from_this_device_yet")}</Empty>
+                                    <p className="empty">{t("no_clipboard_items_from_this_device_yet")}</p>
                                 ) : items.map((item) => (
                                     <ClipboardEntry
                                         copied={copiedId === item.id}
@@ -256,14 +247,14 @@ export function DevicesPage({copiedId, onCopy}: DevicesPageProps) {
             )}
 
             {pairOpen && (
-                <Backdrop onMouseDown={closePairing}>
+                <div className="overlay" onMouseDown={closePairing}>
                     <Dialog
                         aria-label={t("pair_a_device")}
                         aria-modal="true"
                         onMouseDown={(event) => event.stopPropagation()}
                         role="dialog"
                     >
-                        <DialogHead>
+                        <div className="dialog-head">
                             <div>
                                 <h3>{t("pair_a_device")}</h3>
                                 <p>{t("both_devices_show_the_same_code_so_you_can_check_the_connection")}</p>
@@ -271,30 +262,30 @@ export function DevicesPage({copiedId, onCopy}: DevicesPageProps) {
                             <CloseButton onClick={closePairing} title={t("close")} type="button">
                                 <XIcon size={14}/>
                             </CloseButton>
-                        </DialogHead>
+                        </div>
 
                         {incoming ? (
                             <Section>
-                                <Label>{t("incoming_pairing_request")}</Label>
+                                <span className="eyebrow">{t("incoming_pairing_request")}</span>
                                 <PromptName>{incoming.deviceName}</PromptName>
                                 <CodeBox>
                                     <Code>{incoming.code}</Code>
                                 </CodeBox>
                                 <Hint>{t("compare_this_code_with_the_other_device")}</Hint>
-                                <Actions>
-                                    <RejectButton onClick={() => answer(false)} type="button">
+                                <div className="dialog-actions">
+                                    <button className="btn btn--ghost is-destructive" onClick={() => answer(false)} type="button">
                                         <XIcon size={12}/>
                                         {t("reject")}
-                                    </RejectButton>
-                                    <AcceptButton onClick={() => answer(true)} type="button">
+                                    </button>
+                                    <button className="btn btn--primary" onClick={() => answer(true)} type="button">
                                         <CheckIcon size={12}/>
                                         {t("accept")}
-                                    </AcceptButton>
-                                </Actions>
+                                    </button>
+                                </div>
                             </Section>
                         ) : pairCode ? (
                             <Section>
-                                <Label>{t("pairing_code")}</Label>
+                                <span className="eyebrow">{t("pairing_code")}</span>
                                 <PromptName>{pairCode.deviceName}</PromptName>
                                 <CodeBox>
                                     <Code>{pairCode.code}</Code>
@@ -303,21 +294,21 @@ export function DevicesPage({copiedId, onCopy}: DevicesPageProps) {
                                     </CodeButton>
                                 </CodeBox>
                                 <Hint>{t("compare_this_code_with_the_other_device_then_accept_there")}</Hint>
-                                <Waiting>{t("waiting_for_the_other_device")}</Waiting>
+                                <p className="meta">{t("waiting_for_the_other_device")}</p>
                             </Section>
                         ) : (
                             <>
-                                {pairError && <Error>{pairError}</Error>}
+                                {pairError && <p className="banner banner--danger">{pairError}</p>}
 
                                 <Section>
-                                    <Label>{t("discovered_devices")}</Label>
+                                    <span className="eyebrow">{t("discovered_devices")}</span>
                                     {devices && devices.discovered.length > 0 ? (
                                         <DeviceList>
                                             {devices.discovered.map((device) => (
                                                 <DiscoveredRow key={device.id}>
                                                     <DiscoveredText>
                                                         <strong>{device.name}</strong>
-                                                        <span>{device.host}:{device.port}</span>
+                                                        <span className="meta meta--sm">{device.host}:{device.port}</span>
                                                     </DiscoveredText>
                                                     <SmallPair
                                                         disabled={pairing}
@@ -339,7 +330,7 @@ export function DevicesPage({copiedId, onCopy}: DevicesPageProps) {
                                 </Section>
 
                                 <Section>
-                                    <Label>{t("enter_an_address")}</Label>
+                                    <span className="eyebrow">{t("enter_an_address")}</span>
                                     <AddressRow>
                                         <AddressInput
                                             onChange={(event) => setAddress(event.target.value)}
@@ -367,16 +358,14 @@ export function DevicesPage({copiedId, onCopy}: DevicesPageProps) {
                             <span>{t("the_pairing_proves_both_devices_own_their_keys_the_code_is_never_sent_as_a_password")}</span>
                         </Hint>
                     </Dialog>
-                </Backdrop>
+                </div>
             )}
         </Page>
     );
 }
 
-const Page = styled.div`
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+/** The shared page shell; this view also has to fill the window height. */
+const Page = styled.div.attrs({className: "page"})`
     min-height: 100%;
 `;
 
@@ -387,30 +376,10 @@ const Top = styled.div`
     gap: 16px;
 `;
 
-const PairButton = styled.button`
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+/** `.btn--accent` brings the tint and the hover lift; only the denser padding stays here. */
+const PairButton = styled.button.attrs({className: "btn btn--accent"})`
     flex-shrink: 0;
     padding: 7px 12px;
-    border: 1px solid rgba(255, 138, 61, 0.4);
-    border-radius: var(--radius-sm);
-    background: rgba(255, 138, 61, 0.1);
-    color: var(--accent-primary);
-    font: inherit;
-    font-size: 10.5px;
-    cursor: pointer;
-    transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
-
-    &:hover {
-        border-color: rgba(255, 138, 61, 0.7);
-        background: rgba(255, 138, 61, 0.18);
-        transform: translateY(-1px);
-    }
-
-    &:active {
-        transform: translateY(0);
-    }
 `;
 
 const Board = styled.div`
@@ -421,16 +390,13 @@ const Board = styled.div`
 `;
 
 /** One row of columns fills the window; further rows keep the same height and scroll the page. */
-const Column = styled.section<{ $offline: boolean }>`
+const Column = styled.section.attrs({className: "card"})<{ $offline: boolean }>`
     display: flex;
     flex-direction: column;
     gap: 10px;
     min-height: 0;
     height: clamp(320px, calc(100vh - 250px), 900px);
     padding: 12px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    background: var(--bg-card);
     opacity: ${({$offline}) => $offline ? 0.82 : 1};
 `;
 
@@ -448,8 +414,8 @@ const DeviceIcon = styled.span<{ $online: boolean }>`
     width: 34px;
     height: 34px;
     flex-shrink: 0;
-    border-radius: 9px;
-    background: ${({$online}) => $online ? "rgba(255, 138, 61, 0.12)" : "rgba(93, 123, 135, 0.1)"};
+    border-radius: var(--radius-md);
+    background: ${({$online}) => $online ? "var(--accent-tint)" : "var(--neutral-tint)"};
     color: ${({$online}) => $online ? "var(--accent-primary)" : "var(--text-muted)"};
 `;
 
@@ -467,67 +433,29 @@ const NameRow = styled.div`
     min-width: 0;
 
     strong {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
         font-size: 12.5px;
         font-weight: 600;
     }
 `;
 
-const SelfBadge = styled.span`
+const SelfBadge = styled.span.attrs({className: "badge badge--pill badge--outline"})`
     flex-shrink: 0;
-    padding: 1px 6px;
-    border: 1px solid var(--border-color);
-    border-radius: 999px;
-    font-family: var(--font-mono);
-    font-size: 8px;
-    color: var(--text-secondary);
 `;
 
-const StateLine = styled.div`
-    display: flex;
-    align-items: center;
-    gap: 5px;
+/** `.meta--sm` is the shared machine line; only the dimmed separator is local. */
+const StateLine = styled.div.attrs({className: "meta meta--sm"})`
     overflow: hidden;
-    font-family: var(--font-mono);
-    font-size: 8.5px;
-    color: var(--text-muted);
-    white-space: nowrap;
 
     span {
         opacity: 0.65;
     }
 `;
 
-const Dot = styled.span<{ $online: boolean }>`
-    width: 6px;
-    height: 6px;
-    flex-shrink: 0;
-    border-radius: 50%;
-    background: ${({$online}) => $online ? "var(--accent-primary)" : "var(--text-muted)"};
-    animation: ${({$online}) => $online ? css`${pulse} 2.4s ease-in-out infinite` : "none"};
-`;
-
-const RemoveButton = styled.button`
-    display: grid;
-    place-items: center;
+const RemoveButton = styled.button.attrs({className: "btn btn--icon is-danger"})`
     width: 24px;
     height: 24px;
     margin-left: auto;
     flex-shrink: 0;
-    padding: 0;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text-muted);
-    cursor: pointer;
-
-    &:hover {
-        border-color: rgba(255, 107, 107, 0.4);
-        background: rgba(255, 107, 107, 0.08);
-        color: var(--danger);
-    }
 `;
 
 const ColumnBody = styled.div`
@@ -540,32 +468,13 @@ const ColumnBody = styled.div`
     overflow-y: auto;
 `;
 
-const Empty = styled.p`
-    padding: 24px 10px;
-    text-align: center;
-    font-size: 10px;
-    color: var(--text-muted);
-`;
-
-const OfflineNote = styled.p`
+const OfflineNote = styled.p.attrs({className: "banner banner--note"})`
     padding: 7px 9px;
-    border: 1px dashed var(--border-color);
-    border-radius: var(--radius-sm);
     font-size: 9px;
-    line-height: 1.55;
-    color: var(--text-muted);
 `;
 
-const EmptyBoard = styled.div`
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
+const EmptyBoard = styled.div.attrs({className: "empty empty--dashed"})`
     padding: 26px 16px;
-    border: 1px dashed var(--border-color-hover);
-    border-radius: var(--radius-md);
-    color: var(--text-muted);
-    text-align: center;
 
     p {
         max-width: 360px;
@@ -573,80 +482,19 @@ const EmptyBoard = styled.div`
     }
 `;
 
-const Backdrop = styled.div`
-    position: fixed;
-    inset: 0;
-    z-index: 100;
-    display: grid;
-    place-items: center;
-    padding: 24px;
-    background: var(--overlay);
-    backdrop-filter: blur(3px);
-`;
-
-const Dialog = styled.div`
+/** `.dialog` is the shared frame and elevation; this one is the compact pairing width. */
+const Dialog = styled.div.attrs({className: "dialog"})`
     width: min(420px, 100%);
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding: 18px;
-    border: 1px solid var(--border-color-hover);
-    border-radius: var(--radius-lg);
-    background: var(--bg-secondary);
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
 `;
 
-const DialogHead = styled.div`
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-
-    h3 {
-        font-size: 14px;
-        font-weight: 600;
-    }
-
-    p {
-        margin-top: 3px;
-        font-size: 10px;
-        line-height: 1.5;
-        color: var(--text-muted);
-    }
-`;
-
-const CloseButton = styled.button`
-    display: grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
+const CloseButton = styled.button.attrs({className: "btn btn--icon"})`
     flex-shrink: 0;
-    padding: 0;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text-muted);
-    cursor: pointer;
-
-    &:hover {
-        border-color: var(--border-color);
-        background: var(--bg-card-hover);
-        color: var(--text-primary);
-    }
 `;
 
 const Section = styled.section`
     display: flex;
     flex-direction: column;
     gap: 8px;
-`;
-
-const Label = styled.span`
-    font-size: 9px;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    color: var(--text-muted);
-    text-transform: uppercase;
 `;
 
 const PromptName = styled.strong`
@@ -665,100 +513,29 @@ const CodeBox = styled.div`
     background: var(--bg-panel);
 `;
 
-const Code = styled.strong`
-    font-family: var(--font-mono);
+const Code = styled.strong.attrs({className: "mono"})`
     font-size: 21px;
     font-weight: 500;
     letter-spacing: 0.13em;
     color: var(--accent-primary);
 `;
 
-const CodeButton = styled.button`
-    display: grid;
-    place-items: center;
+/** The one icon button that keeps its frame at rest, so it borrows the outlined action. */
+const CodeButton = styled.button.attrs({className: "btn btn--ghost"})`
     width: 28px;
     height: 28px;
     padding: 0;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text-secondary);
-    cursor: pointer;
-
-    &:hover {
-        border-color: var(--border-color-hover);
-        background: var(--bg-card-hover);
-        color: var(--accent-primary);
-    }
 `;
 
-const Hint = styled.div`
-    display: flex;
+const Hint = styled.div.attrs({className: "note"})`
     align-items: flex-start;
     gap: 7px;
-    font-size: 9.5px;
     line-height: 1.6;
-    color: var(--text-muted);
 
     svg {
         flex-shrink: 0;
         margin-top: 1px;
     }
-`;
-
-const Actions = styled.div`
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-`;
-
-const RejectButton = styled.button`
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 6px 12px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text-secondary);
-    font: inherit;
-    font-size: 10.5px;
-    cursor: pointer;
-
-    &:hover {
-        border-color: rgba(255, 107, 107, 0.5);
-        color: var(--danger);
-    }
-`;
-
-const AcceptButton = styled.button`
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 6px 12px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: var(--accent-gradient);
-    color: var(--text-on-accent);
-    font: inherit;
-    font-size: 10.5px;
-    font-weight: 600;
-    cursor: pointer;
-`;
-
-const Waiting = styled.p`
-    font-family: var(--font-mono);
-    font-size: 9px;
-    color: var(--text-muted);
-`;
-
-const Error = styled.p`
-    padding: 8px 10px;
-    border: 1px solid rgba(255, 107, 107, 0.45);
-    border-radius: var(--radius-sm);
-    background: rgba(255, 107, 107, 0.08);
-    color: var(--danger);
-    font-size: 10px;
 `;
 
 const DeviceList = styled.div`
@@ -792,47 +569,16 @@ const DiscoveredText = styled.div`
         font-size: 11px;
         font-weight: 500;
     }
-
-    span {
-        font-family: var(--font-mono);
-        font-size: 8.5px;
-        color: var(--text-muted);
-    }
 `;
 
-const SmallPair = styled.button`
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
+const SmallPair = styled.button.attrs({className: "btn btn--accent"})`
     flex-shrink: 0;
     padding: 4px 9px;
-    border: 1px solid rgba(255, 138, 61, 0.4);
-    border-radius: var(--radius-sm);
-    background: rgba(255, 138, 61, 0.08);
-    color: var(--accent-primary);
-    font: inherit;
     font-size: 9.5px;
-    cursor: pointer;
-
-    &:hover:not(:disabled) {
-        background: rgba(255, 138, 61, 0.16);
-    }
-
-    &:disabled {
-        opacity: 0.4;
-        cursor: default;
-    }
 `;
 
-const EmptyDiscovered = styled.div`
-    display: flex;
-    align-items: center;
-    gap: 7px;
+const EmptyDiscovered = styled.div.attrs({className: "empty empty--inline"})`
     padding: 12px 10px;
-    border: 1px dashed var(--border-color);
-    border-radius: var(--radius-sm);
-    font-size: 9.5px;
-    color: var(--text-muted);
 `;
 
 const AddressRow = styled.div`
@@ -840,19 +586,6 @@ const AddressRow = styled.div`
     gap: 6px;
 `;
 
-const AddressInput = styled.input`
+const AddressInput = styled.input.attrs({className: "input input--mono"})`
     flex: 1;
-    min-width: 0;
-    padding: 6px 9px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    outline: 0;
-    background: var(--bg-input);
-    color: var(--text-primary);
-    font-family: var(--font-mono);
-    font-size: 10px;
-
-    &:focus {
-        border-color: var(--border-color-focus);
-    }
 `;

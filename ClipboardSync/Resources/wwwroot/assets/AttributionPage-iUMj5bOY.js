@@ -1,4 +1,4 @@
-import{a as e,i as t,n,o as r,r as i,t as a}from"./index-kILIW3Js.js";var o=r(e(),1),s=[{name:`@fontsource/inter`,version:`5.3.0`,license:`OFL-1.1`,text:`Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+import{a as e,i as t,n,o as r,r as i,t as a}from"./index-CjepV0b-.js";var o=r(e(),1),s=[{name:`@fontsource/inter`,version:`5.3.0`,license:`OFL-1.1`,text:`Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
@@ -4802,62 +4802,44 @@ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.`}],c=t();function l(){let[e,t]=(0,o.useState)(s[0]);return(0,c.jsxs)(d,{children:[(0,c.jsx)(f,{children:s.map(n=>(0,c.jsxs)(p,{$active:n.name===e.name,onClick:()=>t(n),type:`button`,children:[(0,c.jsx)(`strong`,{children:n.name}),(0,c.jsx)(`span`,{children:u(n)})]},`${n.name}@${n.version}`))}),(0,c.jsxs)(m,{children:[(0,c.jsxs)(h,{children:[(0,c.jsx)(`strong`,{children:e.name}),(0,c.jsx)(`span`,{children:u(e)})]}),(0,c.jsx)(g,{children:e.text})]})]})}var u=e=>[e.version,e.license].filter(Boolean).join(` · `),d=n.div`
+SOFTWARE.`}],c=t();function l(){let[e,t]=(0,o.useState)(s[0]);return(0,c.jsxs)(d,{children:[(0,c.jsx)(f,{children:s.map(n=>(0,c.jsxs)(p,{$active:n.name===e.name,onClick:()=>t(n),type:`button`,children:[(0,c.jsx)(`strong`,{className:`truncate`,children:n.name}),(0,c.jsx)(`span`,{className:`meta truncate`,children:u(n)})]},`${n.name}@${n.version}`))}),(0,c.jsxs)(m,{children:[(0,c.jsxs)(h,{children:[(0,c.jsx)(`strong`,{children:e.name}),(0,c.jsx)(`span`,{className:`meta`,children:u(e)})]}),(0,c.jsx)(g,{children:e.text})]})]})}var u=e=>[e.version,e.license].filter(Boolean).join(` · `),d=n.div`
     display: grid;
     grid-template-columns: minmax(190px, 0.75fr) minmax(0, 1.7fr);
     gap: 12px;
     flex: 1;
     min-height: 0;
-`,f=n.div`
+`,f=n.div.attrs({className:`card card--flat`})`
     display: flex;
     flex-direction: column;
     gap: 2px;
     min-height: 0;
     overflow-y: auto;
     padding: 4px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    background: var(--bg-input);
 `,p=n.button`
     display: flex;
     flex-direction: column;
     gap: 1px;
     padding: 6px 8px;
     border: 1px solid transparent;
-    border-radius: 6px;
-    background: ${({$active:e})=>e?`rgba(255, 138, 61, 0.14)`:`transparent`};
+    border-radius: var(--radius-sm);
+    background: ${({$active:e})=>e?`var(--accent-wash)`:`transparent`};
     color: var(--text-primary);
     font: inherit;
     text-align: left;
     cursor: pointer;
 
     strong {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
         font-size: 11px;
         font-weight: 600;
-    }
-
-    span {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        font-family: var(--font-mono);
-        font-size: 9px;
-        color: var(--text-muted);
     }
 
     &:hover {
         background: var(--bg-card-hover);
     }
-`,m=n.div`
+`,m=n.div.attrs({className:`card card--flat`})`
     display: flex;
     flex-direction: column;
     min-height: 0;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    background: var(--bg-input);
     overflow: hidden;
 `,h=n.div`
     display: flex;
@@ -4870,92 +4852,30 @@ SOFTWARE.`}],c=t();function l(){let[e,t]=(0,o.useState)(s[0]);return(0,c.jsxs)(d
     strong {
         font-size: 11px;
     }
-
-    span {
-        font-family: var(--font-mono);
-        font-size: 9px;
-        color: var(--text-muted);
-    }
-`,g=n.pre`
+`,g=n.pre.attrs({className:`mono wrap-anywhere`})`
     flex: 1;
     min-height: 0;
     margin: 0;
     overflow: auto;
     padding: 10px;
     color: var(--text-secondary);
-    font-family: var(--font-mono);
     font-size: 9.5px;
     line-height: 1.6;
     white-space: pre-wrap;
-    overflow-wrap: anywhere;
     user-select: text;
-`;function _({onClose:e}){let t=i();return(0,o.useEffect)(()=>{let t=t=>{t.key===`Escape`&&e()};return window.addEventListener(`keydown`,t),()=>window.removeEventListener(`keydown`,t)},[e]),(0,c.jsx)(v,{onClick:e,children:(0,c.jsxs)(y,{"aria-label":t(`open_source_attribution`),"aria-modal":`true`,onClick:e=>e.stopPropagation(),role:`dialog`,children:[(0,c.jsxs)(b,{children:[(0,c.jsxs)(x,{children:[(0,c.jsxs)(S,{children:[(0,c.jsx)(`h2`,{children:t(`open_source_attribution`)}),(0,c.jsx)(C,{children:t(`count_open_source_projects`,{count:s.length})})]}),(0,c.jsx)(`p`,{children:t(`open_source_licenses_for_the_libraries_clipboard_sync_uses`)})]}),(0,c.jsx)(w,{onClick:e,title:t(`close`),type:`button`,children:(0,c.jsx)(a,{size:14})})]}),(0,c.jsx)(l,{})]})})}var v=n.div`
-    position: fixed;
-    inset: 0;
+`;function _({onClose:e}){let t=i();return(0,o.useEffect)(()=>{let t=t=>{t.key===`Escape`&&e()};return window.addEventListener(`keydown`,t),()=>window.removeEventListener(`keydown`,t)},[e]),(0,c.jsx)(v,{onClick:e,children:(0,c.jsxs)(y,{"aria-label":t(`open_source_attribution`),"aria-modal":`true`,onClick:e=>e.stopPropagation(),role:`dialog`,children:[(0,c.jsxs)(`header`,{className:`dialog-head`,children:[(0,c.jsxs)(b,{children:[(0,c.jsxs)(x,{children:[(0,c.jsx)(`h2`,{children:t(`open_source_attribution`)}),(0,c.jsx)(`span`,{className:`meta`,children:t(`count_open_source_projects`,{count:s.length})})]}),(0,c.jsx)(`p`,{children:t(`open_source_licenses_for_the_libraries_clipboard_sync_uses`)})]}),(0,c.jsx)(S,{onClick:e,title:t(`close`),type:`button`,children:(0,c.jsx)(a,{size:14})})]}),(0,c.jsx)(l,{})]})})}var v=n.div.attrs({className:`overlay`})`
     z-index: 200;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-    background: var(--overlay);
-    backdrop-filter: blur(3px);
-`,y=n.div`
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    width: min(1040px, 100%);
+`,y=n.div.attrs({className:`dialog dialog--wide`})`
     height: min(82vh, 780px);
     max-height: 100%;
-    padding: 18px;
-    border: 1px solid var(--border-color-hover);
-    border-radius: var(--radius-lg);
-    background: var(--bg-secondary);
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
-`,b=n.header`
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    flex-shrink: 0;
-`,x=n.div`
+`,b=n.div`
     display: flex;
     flex-direction: column;
     gap: 3px;
-
-    p {
-        font-size: 10.5px;
-        line-height: 1.55;
-        color: var(--text-muted);
-    }
-`,S=n.div`
+`,x=n.div`
     display: flex;
     align-items: baseline;
     gap: 8px;
-
-    h2 {
-        font-size: 14px;
-        font-weight: 600;
-    }
-`,C=n.span`
-    font-family: var(--font-mono);
-    font-size: 9px;
-    color: var(--text-muted);
-`,w=n.button`
-    display: grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
+`,S=n.button.attrs({className:`btn btn--icon`})`
     flex-shrink: 0;
-    padding: 0;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text-muted);
-    cursor: pointer;
-
-    &:hover {
-        border-color: var(--border-color);
-        background: var(--bg-card-hover);
-        color: var(--text-primary);
-    }
 `;export{_ as AttributionPage};

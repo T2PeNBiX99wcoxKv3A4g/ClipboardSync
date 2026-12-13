@@ -50,12 +50,11 @@ export function TitleBar() {
     );
 }
 
-const Bar = styled.header`
+const Bar = styled.header.attrs({className: "glass--strong"})`
     display: flex;
     align-items: stretch;
     height: 38px;
     flex-shrink: 0;
-    background: var(--bg-titlebar);
     border-bottom: 1px solid var(--border-color);
     user-select: none;
     -webkit-user-select: none;
@@ -106,7 +105,7 @@ const ControlButton = styled.button`
     }
 
     &:hover {
-        background: rgba(255, 138, 61, 0.14);
+        background: var(--accent-wash);
         color: var(--text-primary);
     }
 

@@ -16,8 +16,8 @@ export function AttributionBrowser() {
                         onClick={() => setSelected(entry)}
                         type="button"
                     >
-                        <strong>{entry.name}</strong>
-                        <span>{meta(entry)}</span>
+                        <strong className="truncate">{entry.name}</strong>
+                        <span className="meta truncate">{meta(entry)}</span>
                     </IndexItem>
                 ))}
             </Index>
@@ -25,7 +25,7 @@ export function AttributionBrowser() {
             <License>
                 <LicenseHead>
                     <strong>{selected.name}</strong>
-                    <span>{meta(selected)}</span>
+                    <span className="meta">{meta(selected)}</span>
                 </LicenseHead>
                 <Text>{selected.text}</Text>
             </License>
@@ -44,16 +44,13 @@ const Browser = styled.div`
     min-height: 0;
 `;
 
-const Index = styled.div`
+const Index = styled.div.attrs({className: "card card--flat"})`
     display: flex;
     flex-direction: column;
     gap: 2px;
     min-height: 0;
     overflow-y: auto;
     padding: 4px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    background: var(--bg-input);
 `;
 
 const IndexItem = styled.button<{ $active: boolean }>`
@@ -62,28 +59,16 @@ const IndexItem = styled.button<{ $active: boolean }>`
     gap: 1px;
     padding: 6px 8px;
     border: 1px solid transparent;
-    border-radius: 6px;
-    background: ${({$active}) => $active ? "rgba(255, 138, 61, 0.14)" : "transparent"};
+    border-radius: var(--radius-sm);
+    background: ${({$active}) => $active ? "var(--accent-wash)" : "transparent"};
     color: var(--text-primary);
     font: inherit;
     text-align: left;
     cursor: pointer;
 
     strong {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
         font-size: 11px;
         font-weight: 600;
-    }
-
-    span {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        font-family: var(--font-mono);
-        font-size: 9px;
-        color: var(--text-muted);
     }
 
     &:hover {
@@ -91,13 +76,10 @@ const IndexItem = styled.button<{ $active: boolean }>`
     }
 `;
 
-const License = styled.div`
+const License = styled.div.attrs({className: "card card--flat"})`
     display: flex;
     flex-direction: column;
     min-height: 0;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    background: var(--bg-input);
     overflow: hidden;
 `;
 
@@ -112,25 +94,17 @@ const LicenseHead = styled.div`
     strong {
         font-size: 11px;
     }
-
-    span {
-        font-family: var(--font-mono);
-        font-size: 9px;
-        color: var(--text-muted);
-    }
 `;
 
-const Text = styled.pre`
+const Text = styled.pre.attrs({className: "mono wrap-anywhere"})`
     flex: 1;
     min-height: 0;
     margin: 0;
     overflow: auto;
     padding: 10px;
     color: var(--text-secondary);
-    font-family: var(--font-mono);
     font-size: 9.5px;
     line-height: 1.6;
     white-space: pre-wrap;
-    overflow-wrap: anywhere;
     user-select: text;
 `;

@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from "react";
-import styled, {keyframes} from "styled-components";
+import styled from "styled-components";
 import {Native, ResizeHandles, type LocalizationKey, type ThemeMode, useTheme, useTranslation} from "@t2penbix99wcoxkv3a4g/photino-net-utils";
 import {type AppInfo, cancelUpdateDownload, getAppInfo, getUpdateStatus, installUpdate, type UpdateCheck, onUpdateChangelog, onUpdateProgress, type UpdateProgress, startUpdateDownload} from "./api/system";
 import {getSettings, onSettingsChanged} from "./api/settings";
@@ -12,18 +12,6 @@ import {UpdateDialog} from "./components/UpdateDialog";
 import {DevicesPage} from "./pages/DevicesPage";
 import {SettingsPage} from "./pages/SettingsPage";
 import type {Page} from "./pages";
-
-/** Pages fade in from a little below, which makes a switch feel like a change of view. */
-const pageIn = keyframes`
-    from {
-        opacity: 0;
-        transform: translateY(8px) scale(0.995);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
-`;
 
 const pageMeta: Record<Page, { title: LocalizationKey; subtitle: LocalizationKey }> = {
     devices: {
@@ -212,8 +200,8 @@ export default function App() {
                 <Main>
                     <Header>
                         <HeaderText key={page}>
-                            <h1>{t(title)}</h1>
-                            <p>{t(subtitle)}</p>
+                            <h1 className="page-title">{t(title)}</h1>
+                            <p className="page-subtitle">{t(subtitle)}</p>
                         </HeaderText>
                     </Header>
 
@@ -232,11 +220,11 @@ export default function App() {
 
                     <Footer>
                         <Version>
-                            <VersionText>
+                            <span className="truncate">
                                 {info
                                     ? `v${info.version} · ${info.platform}${info.debug ? " · debug" : ""}`
                                     : t("browser_preview")}
-                            </VersionText>
+                            </span>
                             {update?.available && (
                                 <UpdateDot
                                     aria-label={t("version_version_is_available", {version: update.latest})}
@@ -276,7 +264,7 @@ const Root = styled.div<{ $rounded: boolean }>`
     background: var(--bg-primary);
 
     /* An undecorated window gets no frame from the compositor, so the corners are drawn here. */
-    border-radius: ${({$rounded}) => ($rounded ? "10px" : "0")};
+    border-radius: ${({$rounded}) => ($rounded ? "var(--radius-md)" : "0")};
     box-shadow: ${({$rounded}) => ($rounded ? "inset 0 0 0 1px var(--border-color)" : "none")};
 `;
 
@@ -284,8 +272,8 @@ const Shell = styled.div`
     display: flex;
     flex: 1;
     min-height: 0;
-    background: radial-gradient(1100px 620px at 18% -10%, rgba(255, 138, 61, 0.1), transparent 60%),
-    radial-gradient(900px 500px at 110% 15%, rgba(255, 107, 107, 0.08), transparent 55%),
+    background: radial-gradient(1100px 620px at 18% -10%, var(--accent-tint), transparent 60%),
+    radial-gradient(900px 500px at 110% 15%, var(--danger-faint), transparent 55%),
     var(--bg-primary);
 `;
 
@@ -305,32 +293,19 @@ const Header = styled.header`
     border-bottom: 1px solid var(--border-color);
 `;
 
-const HeaderText = styled.div`
+const HeaderText = styled.div.attrs({className: "anim-page-enter"})`
     display: flex;
     flex-direction: column;
     gap: 3px;
-    animation: ${pageIn} 0.18s cubic-bezier(0.22, 1, 0.36, 1);
-
-    h1 {
-        font-size: 20px;
-        font-weight: 600;
-        letter-spacing: -0.02em;
-    }
-
-    p {
-        font-size: 12px;
-        color: var(--text-secondary);
-    }
 `;
 
-const Content = styled.div`
+const Content = styled.div.attrs({className: "anim-page-enter"})`
     display: flex;
     flex: 1;
     flex-direction: column;
     min-height: 0;
     padding: 18px 26px 22px;
     overflow: auto;
-    animation: ${pageIn} 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 `;
 
 const Footer = styled.footer`
@@ -339,40 +314,24 @@ const Footer = styled.footer`
     gap: 16px;
     padding: 7px 26px;
     border-top: 1px solid var(--border-color);
-    font-family: var(--font-mono);
-    font-size: 10px;
-    color: var(--text-muted);
 `;
 
-const Version = styled.span`
-    display: inline-flex;
-    align-items: center;
+const Version = styled.span.attrs({className: "meta meta--lg"})`
     gap: 7px;
     min-width: 0;
 `;
 
-const VersionText = styled.span`
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-`;
-
 /** Shown next to the version only when the published build is newer than this one. */
-const UpdateDot = styled.button`
-    width: 7px;
-    height: 7px;
-    flex-shrink: 0;
+const UpdateDot = styled.button.attrs({className: "dot dot--accent"})`
     padding: 0;
     border: 0;
-    border-radius: 50%;
-    background: var(--accent-primary);
-    box-shadow: 0 0 0 3px rgba(255, 138, 61, 0.14), 0 0 10px rgba(255, 138, 61, 0.55);
+    box-shadow: 0 0 0 3px var(--accent-wash), 0 0 10px var(--accent-glow-soft);
     cursor: pointer;
     transition: transform 120ms ease, box-shadow 120ms ease;
 
     &:hover {
         transform: scale(1.25);
-        box-shadow: 0 0 0 4px rgba(255, 138, 61, 0.2), 0 0 14px rgba(255, 138, 61, 0.7);
+        box-shadow: 0 0 0 4px var(--accent-wash-hover), 0 0 14px var(--accent-glow-strong);
     }
 
     &:focus-visible {
