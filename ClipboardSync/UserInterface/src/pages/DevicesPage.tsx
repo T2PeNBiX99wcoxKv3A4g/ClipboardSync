@@ -5,8 +5,6 @@ import {
     type ClipboardItem,
     type DevicesState,
     type DiscoveredDevice,
-    getDevices,
-    getHistory,
     type IncomingPairRequest,
     onDevicesChanged,
     onHistoryChanged,
@@ -52,22 +50,13 @@ export function DevicesPage({copiedId, onCopy}: DevicesPageProps) {
     const [address, setAddress] = useState("");
     const [codeCopied, setCodeCopied] = useState(false);
 
+    // The subscriptions read the board once, then once per change notice, so the page never asks
+    // twice for the same state nor applies an answer that is older than one it already showed.
     useEffect(() => {
-        let cancelled = false;
-
-        void getDevices().then((next) => {
-            if (!cancelled) setDevices(next);
-        }, () => undefined);
-
-        void getHistory().then((next) => {
-            if (!cancelled) setHistory(next);
-        }, () => undefined);
-
         const offDevices = onDevicesChanged(setDevices);
         const offHistory = onHistoryChanged(setHistory);
 
         return () => {
-            cancelled = true;
             offDevices();
             offHistory();
         };

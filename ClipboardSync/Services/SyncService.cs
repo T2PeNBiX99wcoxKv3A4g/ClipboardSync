@@ -102,7 +102,9 @@ internal partial class SyncService
 
     public void OnPresenceChanged()
     {
-        PublishDevices();
+        // A local item's status is read from the online set (queued, sending, waiting), so the board
+        // has to be rebuilt when a device comes or goes, not only when an item itself changes.
+        PublishBoard();
 
         // A peer that just came back gets one ordered replay, so its clipboard history catches up.
         if (_peers.All.Any(peer => _presence.IsOnline(peer.Id)))
@@ -410,6 +412,8 @@ internal partial class SyncService
         if (record.Files is not { Count: > 0 } files)
             throw new IOException("The file item has no manifest.");
 
+        long served = 0;
+
         while (true)
         {
             var frame = await session.ReceiveAsync(token)
@@ -473,6 +477,13 @@ internal partial class SyncService
                         new(PeerProtocol.FileBlobChunk, record.Id, request.Hash,
                             request.Offset, Convert.ToBase64String(data)),
                         AppJsonContext.Default.FileBlobChunkMessage, token);
+
+                    // The interface draws a file's progress while it is being sent, and the chunks
+                    // this session served are what the sender can report: a resumed transfer starts
+                    // at the bytes the receiver already had, so the offset counts, not the length.
+                    served = Math.Max(served, request.Offset + data.Length);
+                    _store.AdvanceProgress(record.Id, served);
+                    PublishProgress();
                     break;
 
                 default:
@@ -1196,7 +1207,9 @@ internal partial class SyncService
                                record.Progress > 0 && record.Progress < record.TotalBytes;
             var online = record.PendingFor.Any(id => _presence.IsOnline(id));
 
-            status = transferring || reached > 0
+            // "Sending" means a peer is taking the item now. An item delivered to one of two devices
+            // is not being sent while the other one is away, so it waits instead of claiming to send.
+            status = transferring || (online && reached > 0)
                 ? "sending"
                 : online
                     ? "queued"

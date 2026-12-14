@@ -84,18 +84,6 @@ const EMPTY_DEVICES: DevicesState = {
     discovered: [],
 };
 
-export async function getDevices(): Promise<DevicesState> {
-    if (!Native.available) return EMPTY_DEVICES;
-
-    return await fetchDevices();
-}
-
-export async function getHistory(): Promise<ClipboardItem[]> {
-    if (!Native.available) return [];
-
-    return await fetchHistory();
-}
-
 /**
  * A loopback URL for a stored picture. The page takes it with its own connection pool and cache, so
  * a screenshot never travels through the bridge as base64.
@@ -172,33 +160,73 @@ function onPing(type: string, handler: () => void): () => void {
 }
 
 export function onDevicesChanged(handler: (devices: DevicesState) => void): () => void {
-    return onPing("devices.changed", () => {
-        void fetchDevices().then(handler, () => {
-            // The host did not answer; the board on screen stays as it was.
-        });
-    });
+    if (!Native.available) {
+        // A plain browser has no host to read from; it keeps showing the one-device board.
+        handler(EMPTY_DEVICES);
+        return () => undefined;
+    }
+
+    return watch("devices.changed", fetchDevices, handler);
 }
 
 export function onHistoryChanged(handler: (items: ClipboardItem[]) => void): () => void {
-    return onPing("history.changed", () => {
-        void refreshHistory().then(handler, () => {
-            // The host did not answer; the next ping asks again.
-        });
-    });
+    if (!Native.available) {
+        handler([]);
+        return () => undefined;
+    }
+
+    return watch("history.changed", fetchHistory, handler);
 }
 
 /**
- * The history fetcher for the pings: a transfer pings every 100 ms, and a page that asked again
- * while a fetch was still running would queue a copy of the same list.
+ * Reads the board once and again for every change notice, one read at a time.
+ *
+ * A single change publishes several notices in a row (queued, sending, synced), and the last one
+ * usually arrives while the read it started is still running. A read that only coalesced would
+ * apply the state from before that notice, and the row would keep its old status until something
+ * else happened. A notice during a read therefore asks for one more read after it, and only that
+ * newest answer is handed to the page, so two reads can never land out of order either.
  */
-let historyInFlight: Promise<ClipboardItem[]> | null = null;
+function watch<T>(type: string, read: () => Promise<T>, handler: (value: T) => void): () => void {
+    let closed = false;
+    let running = false;
+    let again = false;
 
-function refreshHistory(): Promise<ClipboardItem[]> {
-    historyInFlight ??= fetchHistory().finally(() => {
-        historyInFlight = null;
-    });
+    const run = async () => {
+        running = true;
 
-    return historyInFlight;
+        do {
+            again = false;
+
+            try {
+                const value = await read();
+                if (!closed) handler(value);
+            } catch {
+                // The host did not answer; the next notice asks again.
+            }
+        } while (again);
+
+        running = false;
+    };
+
+    const notice = () => {
+        if (running) {
+            again = true;
+            return;
+        }
+
+        void run();
+    };
+
+    const off = onPing(type, notice);
+
+    // The page starts from what the host holds now, through the same single read.
+    notice();
+
+    return () => {
+        closed = true;
+        off();
+    };
 }
 
 /**

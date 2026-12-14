@@ -301,6 +301,14 @@ internal partial class ClipboardStore
     /// <summary>Transient progress for the interface; it is not written on every chunk.</summary>
     public void SetProgress(string id, long progress) => _progress[id] = progress;
 
+    /// <summary>
+    ///     Moves the transient progress forward only. One item can be served to several devices at
+    ///     the same time and each session reports its own bytes, so a later report is not always the
+    ///     larger one and the line on the board must not move backwards.
+    /// </summary>
+    public void AdvanceProgress(string id, long progress) =>
+        _progress.AddOrUpdate(id, progress, (_, current) => Math.Max(current, progress));
+
     /// <summary>Marks a received file item complete.</summary>
     public async Task CompleteFileAsync(string id)
     {
