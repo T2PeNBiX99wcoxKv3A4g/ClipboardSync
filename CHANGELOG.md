@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.18.8](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.18.7..v0.18.8) - 2026-12-14
+
+### 🐛 Bug Fixes
+
+- *(sync)* Keep the device board in step with the transfer state - ([a77711f](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/a77711f145282e6a6f601561b02ea2d7a9ce6727))
+- *(update)* Keep the download bar from being squeezed to a hairline - ([c46b995](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/c46b995acfcf22a54ea22db5059b18f992a9a98d))
+
+
+## [0.18.7](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.18.6..v0.18.7) - 2026-12-14
+
+### ⚙️ Miscellaneous Tasks
+
+- *(scripts)* Add a run-debug script - ([97ab69a](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/97ab69aaa04fa78c74c5d1515c65582578397d46))
+- Keep scripts out of the release trigger - ([6b141a2](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/6b141a27f8649cde3f623d71da1a796c6047ce70))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([e06342d](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/e06342d79c24064100b3c9549bdb484cdf348700))
+
+
 ## [0.18.6](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.18.5..v0.18.6) - 2026-12-13
 
 ### 🚜 Refactor
