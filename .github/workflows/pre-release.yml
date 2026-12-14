@@ -12,6 +12,7 @@ on:
       - "scripts/**"
       - "LICENSE*"
       - ".github/workflows/pages.yml"
+      - ".github/**"
 
 permissions:
   packages: read

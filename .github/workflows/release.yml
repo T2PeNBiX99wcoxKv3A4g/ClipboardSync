@@ -16,6 +16,7 @@ on:
       - "LICENSE*"
       - ".github/workflows/dependabot-auto-merge.yml"
       - ".github/workflows/pages.yml"
+      - ".github/**"
 
 permissions:
   packages: read
