@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.18.6](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.18.5..v0.18.6) - 2026-12-13
+
+### 🚜 Refactor
+
+- *(ui)* One stylesheet for every repeated style, and in-app tooltips - ([10d8200](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/10d82003e7977e5f9d13e8903e98c4cfea273d48))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([b49f356](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/b49f35683592d62bb6d79f787c4b7357af94836b))
+
+
 ## [0.18.5](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.18.4..v0.18.5) - 2026-12-12
 
 ### 🐛 Bug Fixes
