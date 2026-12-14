@@ -11,6 +11,7 @@ on:
       - "README.md"
       - "README.*.md"
       - "Site/**"
+      - "scripts/**"
       - ".gitignore"
       - "LICENSE*"
       - ".github/workflows/dependabot-auto-merge.yml"
