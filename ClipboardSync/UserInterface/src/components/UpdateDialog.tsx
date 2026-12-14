@@ -143,6 +143,10 @@ const Status = styled.span<{ $failed: boolean; $installing: boolean }>`
 
 const Track = styled.div`
     position: relative;
+    /* The dialog is a capped column of flex items: every other row is floored by its own text,
+       so without this the bar is the only child that can give and absorbs the whole overflow,
+       collapsing to a hairline. */
+    flex-shrink: 0;
     height: 12px;
     overflow: hidden;
     border-radius: var(--radius-pill);
@@ -207,7 +211,9 @@ const ChangesHeader = styled.span.attrs({className: "eyebrow"})`
 `;
 
 const Changelog = styled.div`
-    flex: 1;
+    /* The released notes are the only part that may take the space the dialog cannot give: a
+       content-sized basis lets it shrink and scroll instead of squeezing the bar above it. */
+    flex: 1 1 auto;
     min-height: 120px;
     margin: 0;
     overflow: auto;
