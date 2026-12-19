@@ -1,19 +1,17 @@
 using System.Text;
 using ClipboardSync.Messaging;
 using ClipboardSync.Models;
-using Photino.NET;
 using PhotinoNetUtils.Hosting;
 
 namespace ClipboardSync.Services;
 
 /// <summary>
 ///     The data plane: the clipboard history and the device board travel as binary
-///     <see cref="DataBlock" />s, and a stored image as the file itself. The page asks through the
-///     app's own scheme, so the answer is built here and never passes through an HTTP stack.
+///     <see cref="DataBlock" />s, and a stored image as the file itself. The shared
+///     <see cref="StaticServer" /> maps the routes and the scheme forwards to it.
 /// </summary>
 internal static class DataPlane
 {
-    public const string BasePath = "/data";
     public const ushort HistoryKind = 1;
     public const ushort DevicesKind = 2;
 
@@ -39,26 +37,6 @@ internal static class DataPlane
             if (value.Length > 0)
                 _baseUrl = value;
         }
-    }
-
-    /// <summary>Answers one data route, or null when the path is not one of them.</summary>
-    public static async Task<PhotinoResourceResponse?> HandleAsync(string path)
-    {
-        switch (path)
-        {
-            case $"{BasePath}/history":
-                var (history, historyTotal) = await HistoryAsync();
-                return Block(history, historyTotal);
-
-            case $"{BasePath}/devices":
-                var (devices, devicesTotal) = await DevicesAsync();
-                return Block(devices, devicesTotal);
-        }
-
-        if (path.StartsWith($"{BasePath}/image/", StringComparison.Ordinal))
-            return Image(await ImagePathAsync(path[(BasePath.Length + "/image/".Length)..]));
-
-        return null;
     }
 
     /// <summary>The history block and how many rows it was built from.</summary>
@@ -98,32 +76,6 @@ internal static class DataPlane
         var file = Path.Combine(Constants.DataDirectory, stored);
         return System.IO.File.Exists(file) ? file : null;
     }
-
-    private static PhotinoResourceResponse Block(byte[] body, int total) =>
-        new()
-        {
-            Headers =
-                $"Content-Type: {DataBlock.ContentType}\r\n" +
-                $"Cache-Control: no-store\r\n" +
-                $"{DataBlock.TotalHeader}: {total}",
-            Body = new MemoryStream(body)
-        };
-
-    private static PhotinoResourceResponse Image(string? file) =>
-        file is null
-            ? new()
-            {
-                StatusCode = 404,
-                Headers = "Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store",
-                Body = new MemoryStream("Not found"u8.ToArray())
-            }
-            : new()
-            {
-                // A picture is megabytes; the native layer streams it from disk, and the web view's
-                // own cache keeps it until the file changes.
-                Headers = "Content-Type: image/png\r\nCache-Control: public, max-age=600",
-                FilePath = file
-            };
 
     private static DataBlock BuildHistory(HistoryPayload payload)
     {

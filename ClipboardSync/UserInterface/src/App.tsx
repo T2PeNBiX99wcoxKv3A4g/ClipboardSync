@@ -1,8 +1,8 @@
 import {useEffect, useRef, useState} from "react";
 import styled from "styled-components";
 import {Native, ResizeHandles, type LocalizationKey, type ThemeMode, useTheme, useTranslation} from "@t2penbix99wcoxkv3a4g/photino-net-utils";
-import {type AppInfo, cancelUpdateDownload, getAppInfo, getUpdateStatus, installUpdate, type UpdateCheck, onUpdateChangelog, onUpdateProgress, type UpdateProgress, startUpdateDownload} from "./api/system";
-import {getSettings, onSettingsChanged} from "./api/settings";
+import {type AppInfo, cancelUpdateDownload, getAppInfo, getUpdateStatus, installUpdate, knownAppInfo, type UpdateCheck, onUpdateChangelog, onUpdateProgress, type UpdateProgress, startUpdateDownload} from "./api/system";
+import {latestSettingsPayload, loadSettingsPayload, subscribeSettings, type Settings} from "./api/settings";
 import {type ClipboardItem, copyFiles, copyImage, copyText} from "./api/peer";
 import {onPushedEvent} from "./api/events";
 import {useWindowCorners} from "./hooks/window";
@@ -51,21 +51,37 @@ function advanceProgress(current: UpdateProgress | null, incoming: UpdateProgres
     return incoming;
 }
 
+/** Any stored value other than an explicit theme falls back to following the system. */
+function asTheme(mode: string | undefined): ThemeMode {
+    return mode === "light" || mode === "dark" ? mode : "system";
+}
+
 export default function App() {
     const t = useTranslation();
     const corners = useWindowCorners();
     const installing = useRef(false);
     const cancelled = useRef(false);
     const [page, setPage] = useState<Page>("devices");
-    const [info, setInfo] = useState<AppInfo | null>(null);
-    const [theme, setTheme] = useState<ThemeMode>("system");
+    const [info, setInfo] = useState<AppInfo | null>(() => knownAppInfo());
+    const [theme, setTheme] = useState<ThemeMode>(() => asTheme(latestSettingsPayload()?.theme));
     const [update, setUpdate] = useState<UpdateCheck | null>(null);
     const [updateDialog, setUpdateDialog] = useState<UpdateDialogState | null>(null);
     const [settingsSection, setSettingsSection] = useState<string | null>(null);
     const [copiedId, setCopiedId] = useState<string | null>(null);
 
     useEffect(() => {
-        void getAppInfo().then(setInfo, () => setInfo(null));
+        if (knownAppInfo()) return;
+
+        let cancelled = false;
+        void getAppInfo().then((next) => {
+            if (!cancelled) setInfo(next);
+        }, () => {
+            if (!cancelled) setInfo(null);
+        });
+
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
     // The backend caches the published version, so this normally answers at once.
@@ -75,11 +91,12 @@ export default function App() {
 
     // The theme follows the stored setting, and follows the OS while it is "system".
     useEffect(() => {
-        const apply = (mode: string) =>
-            setTheme(mode === "light" || mode === "dark" ? mode : "system");
+        const apply = (settings: Settings) => setTheme(asTheme(settings.theme));
 
-        void getSettings().then((settings) => apply(settings.theme), () => undefined);
-        return onSettingsChanged((settings) => apply(settings.theme));
+        if (!latestSettingsPayload())
+            void loadSettingsPayload().then(apply, () => undefined);
+
+        return subscribeSettings(apply);
     }, []);
 
     useTheme(theme);
@@ -102,9 +119,8 @@ export default function App() {
 
         // The host waits for this before it pushes events again: either the frozen page is
         // answering, or a dropped one has just mounted.
-        const offResume = Native.on((message) => {
-            if (message.type === "app.resume")
-                window.setTimeout(() => Native.send({type: "app.ready"}), 200);
+        const offResume = Native.on("app.resume", () => {
+            window.setTimeout(() => Native.send({type: "app.ready"}), 200);
         });
 
         return () => {

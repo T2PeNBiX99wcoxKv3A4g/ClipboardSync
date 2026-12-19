@@ -154,9 +154,7 @@ export async function clearHistory(): Promise<void> {
 function onPing(type: string, handler: () => void): () => void {
     if (!Native.available) return () => undefined;
 
-    return Native.on((message) => {
-        if (message.type === type) handler();
-    });
+    return Native.on(type, () => handler());
 }
 
 export function onDevicesChanged(handler: (devices: DevicesState) => void): () => void {

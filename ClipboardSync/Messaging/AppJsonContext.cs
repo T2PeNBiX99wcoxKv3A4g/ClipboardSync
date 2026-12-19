@@ -24,6 +24,7 @@ namespace ClipboardSync.Messaging;
 [JsonSerializable(typeof(NativeRequest))]
 [JsonSerializable(typeof(NativeResponse))]
 [JsonSerializable(typeof(NativeEvent))]
+[JsonSerializable(typeof(AppBootstrapPayload))]
 [JsonSerializable(typeof(LocaleRequest))]
 [JsonSerializable(typeof(LocalePayload))]
 [JsonSerializable(typeof(Dictionary<string, string>))]

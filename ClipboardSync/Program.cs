@@ -83,11 +83,10 @@ internal static class Program
                 WebViewCache.Prepare(Constants.DataDirectory, AppBuild.Token);
             PrewarmBrowser();
 
-            // One local server for the debug build only: Vite serves the page and forwards the data
-            // routes to it. A release build has none — the app's own scheme carries the page, every
-            // call and every data route, so there is no address, port or token in the URL.
+            // One origin for the page, its assets, its calls and its data: the shared static server
+            // owns the data routes, and the scheme forwards /data to it.
+            using var dataServer = StartDataServer();
 #if DEBUG
-            using var server = AppServer.Start();
             // A Debug build always talks to the Vite dev server, which is where hot reload lives. The
             // build token keeps a web view from showing a cached document after a rebuild.
             var appUrl = $"{Constants.DevServerUrl}/index.html?v={AppBuild.Token}";
@@ -115,9 +114,11 @@ internal static class Program
 
             // Touching each singleton constructs it, which is what registers its message handlers.
             _ = LinkService.Instance;
+            _ = BootstrapService.Instance;
 
             var manager = WindowManager.Instance;
             manager.AppUrl = appUrl;
+            manager.DataServer = dataServer;
             manager.IconPath = AppIcon.EnsureExtracted(typeof(Program).Assembly, Constants.Name);
 
             // The tray is the way back into a window that starts hidden, so a desktop without a tray
@@ -165,6 +166,35 @@ internal static class Program
         }
     }
 
+    /// <summary>Starts the shared static server that answers the data routes.</summary>
+    private static StaticServer StartDataServer()
+    {
+#if DEBUG
+        var server = StaticServer.Start(
+            Constants.DataDirectory,
+            typeof(Program).Assembly,
+            "Resources/wwwroot",
+            DataRoutes.Map,
+            [],
+            scheme: WindowManager.AppScheme,
+            useUnixSocket: false,
+            // Vite's proxy points here, so the dev build fixes the port.
+            port: 3301,
+            relativeDataUrl: true);
+#else
+        var server = StaticServer.Start(
+            Constants.DataDirectory,
+            typeof(Program).Assembly,
+            "Resources/wwwroot",
+            DataRoutes.Map,
+            scheme: WindowManager.AppScheme,
+            useUnixSocket: true);
+#endif
+        DataPlane.BaseUrl = server.DataUrl;
+        Log.Information("Data routes at {Url}", server.DataUrl);
+        return server;
+    }
+
     /// <summary>
     ///     Starts the browser environment before a window exists, so its startup overlaps with the
     ///     rest of the app's initialization. The profile and the scheme list have to be the ones the
@@ -172,18 +202,12 @@ internal static class Program
     /// </summary>
     private static void PrewarmBrowser()
     {
-        // The environment is keyed by its options, so these have to be exactly the window's. A dev
-        // build loads its page from Vite and registers no scheme, so it must not ask for one here.
-#if DEBUG
-        string[] schemes = [];
-#else
-        string[] schemes = [WindowManager.AppScheme];
-#endif
-
         var warmed = Try.Run(() => PhotinoWindow.Prewarm(new PhotinoPrewarmOptions
         {
             TemporaryFilesPath = WindowManager.WebViewDataPath,
-            CustomSchemes = schemes
+            // The window registers this scheme in both builds (its resource handler is also what
+            // answers the debug build's forwarded data routes), so the environment key must match.
+            CustomSchemes = [WindowManager.AppScheme]
         })).GetOrElse(ex =>
         {
             Log.Debug(ex, "The browser environment was not prewarmed");

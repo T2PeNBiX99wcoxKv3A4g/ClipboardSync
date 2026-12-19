@@ -4,14 +4,15 @@ using ClipboardSync.Messaging;
 using ClipboardSync.Models;
 using ClipboardSync.Security;
 using Microsoft.Data.Sqlite;
+using PhotinoNetUtils.Data;
 
 namespace ClipboardSync.Services;
 
 /// <summary>
-///     The replicated clipboard board in SQLite. Reads open their own connection and never take the
-///     write gate, so the interface and background work can read while a write is in progress. Only
-///     the write methods are serialized. Delivery state and file manifests are stored as JSON columns;
-///     the rows themselves remain easy to inspect with any SQLite client.
+///     The replicated clipboard board in SQLite through the shared <see cref="SqliteDatabase" />:
+///     readers run on their own connections, writes are serialized per file, and busy operations are
+///     retried. Delivery state and file manifests are stored as JSON columns; the rows themselves
+///     remain easy to inspect with any SQLite client.
 /// </summary>
 [Singleton]
 internal partial class ClipboardStore
@@ -49,23 +50,16 @@ internal partial class ClipboardStore
     private static readonly string DatabasePath = Path.Combine(Constants.DataDirectory, "history.db");
     private static readonly string LegacyPath = Path.Combine(Constants.DataDirectory, "history.json");
 
-    private readonly string _connectionString;
+    private readonly SqliteDatabase _database;
     private readonly ConcurrentDictionary<string, long> _progress = new(StringComparer.Ordinal);
 
     /// <summary>Completes once the schema exists; the data plane waits for it before it reads.</summary>
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    private readonly SemaphoreSlim _writeGate = new(1, 1);
-
     private ClipboardStore()
     {
         Directory.CreateDirectory(Constants.DataDirectory);
-        _connectionString = new SqliteConnectionStringBuilder
-        {
-            DataSource = DatabasePath,
-            Mode = SqliteOpenMode.ReadWriteCreate,
-            Pooling = true
-        }.ToString();
+        _database = new SqliteDatabase(DatabasePath);
     }
 
     /// <summary>Items at or before this time were cleared and must not come back.</summary>
@@ -81,26 +75,21 @@ internal partial class ClipboardStore
     /// </summary>
     public async Task InitializeAsync()
     {
-        await using var connection = await OpenAsync();
-
         // The schema is what a reader needs; the cleanup below can take longer on a big history, so
         // it runs after Ready instead of holding the first query behind it.
         try
         {
-            await using (var pragma = connection.CreateCommand())
+            var schema = await _database.WriteAsync(async (connection, transaction, token) =>
             {
-                pragma.CommandText = "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;";
-                await pragma.ExecuteNonQueryAsync();
-            }
+                await using var command = connection.CreateCommand();
+                command.Transaction = transaction;
+                command.CommandText = CreateSchema;
+                await command.ExecuteNonQueryAsync(token);
+            });
+            schema.GetOrThrow();
 
-            await using (var schema = connection.CreateCommand())
-            {
-                schema.CommandText = CreateSchema;
-                await schema.ExecuteNonQueryAsync();
-            }
-
-            await MigrateLegacyAsync(connection);
-            ClearAt = await ReadClearAtAsync(connection);
+            await MigrateLegacyAsync();
+            ClearAt = await ReadClearAtAsync();
         }
         finally
         {
@@ -111,7 +100,7 @@ internal partial class ClipboardStore
         // the services from starting.
         try
         {
-            await CleanupAsync(connection);
+            await CleanupAsync();
         }
         catch (Exception ex)
         {
@@ -119,94 +108,99 @@ internal partial class ClipboardStore
         }
     }
 
-    /// <summary>Newest first. No write gate: SQLite readers see the last committed snapshot.</summary>
+    /// <summary>Newest first. Reads never take the write gate: SQLite sees the last committed snapshot.</summary>
     public async Task<IReadOnlyList<ClipboardRecord>> SnapshotAsync()
     {
-        try
+        var result = await _database.ReadAsync(async (connection, token) =>
         {
-            await using var connection = await OpenAsync();
             await using var command = connection.CreateCommand();
             command.CommandText = $"SELECT {SelectColumns} FROM Items ORDER BY At DESC";
 
             var items = new List<ClipboardRecord>();
-            await using var reader = await command.ExecuteReaderAsync();
+            await using var reader = await command.ExecuteReaderAsync(token);
 
-            while (await reader.ReadAsync())
+            while (await reader.ReadAsync(token))
                 items.Add(OverlayProgress(ReadRecord(reader)));
 
-            return items;
-        }
-        catch (Exception ex)
+            return (IReadOnlyList<ClipboardRecord>)items;
+        });
+
+        return result.GetOrElse(ex =>
         {
             Constants.Logger.Warning(ex, "Failed to read the clipboard history");
             return [];
-        }
+        });
     }
 
     public async Task<ClipboardRecord?> FindAsync(string id)
     {
-        try
+        var result = await _database.ReadAsync<ClipboardRecord?>(async (connection, token) =>
         {
-            await using var connection = await OpenAsync();
             await using var command = connection.CreateCommand();
             command.CommandText = $"SELECT {SelectColumns} FROM Items WHERE Id = $id";
             command.Parameters.AddWithValue("$id", id);
 
-            await using var reader = await command.ExecuteReaderAsync();
-            return await reader.ReadAsync() ? OverlayProgress(ReadRecord(reader)) : null;
-        }
-        catch (Exception ex)
+            await using var reader = await command.ExecuteReaderAsync(token);
+            return await reader.ReadAsync(token) ? OverlayProgress(ReadRecord(reader)) : null;
+        });
+
+        return result.GetOrElse(ex =>
         {
             Constants.Logger.Warning(ex, "Failed to read a clipboard item");
             return null;
-        }
+        });
     }
 
     /// <summary>Clears every item and its local files, and remembers when it happened.</summary>
     public async Task<long> ClearAsync()
     {
-        await _writeGate.WaitAsync();
-        try
+        // Take the timestamp under the same write gate as the delete, so two clears cannot make
+        // the recorded cut-off move backwards.
+        var result = await _database.WriteAsync(async (connection, transaction, token) =>
         {
-            return await ClearLockedAsync(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-        }
-        finally
-        {
-            _writeGate.Release();
-        }
+            var at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var removed = await ClearLockedAsync(connection, transaction, at, token);
+            return (At: at, Removed: removed);
+        });
+        result.GetOrThrow();
+
+        await ApplyClearAsync(result.Value.At, result.Value.Removed);
+        return result.Value.At;
     }
 
     /// <summary>Applies a clear from a peer only when it is newer than the local one.</summary>
     public async Task<bool> ClearIfNewerAsync(long at)
     {
-        await _writeGate.WaitAsync();
-        try
-        {
-            if (at <= ClearAt)
-                return false;
+        if (at <= ClearAt)
+            return false;
 
-            await ClearLockedAsync(at);
-            return true;
-        }
-        finally
+        var result = await _database.WriteAsync(async (connection, transaction, token) =>
         {
-            _writeGate.Release();
-        }
+            if (at <= await ReadClearAtAsync(connection, transaction, token))
+                return (Cleared: false, Removed: new List<(string Id, string? DataFile)>());
+
+            return (Cleared: true, Removed: await ClearLockedAsync(connection, transaction, at, token));
+        });
+        result.GetOrThrow();
+
+        if (!result.Value.Cleared)
+            return false;
+
+        await ApplyClearAsync(at, result.Value.Removed);
+        return true;
     }
 
-    private async Task<long> ClearLockedAsync(long at)
+    private static async Task<List<(string Id, string? DataFile)>> ClearLockedAsync(SqliteConnection connection,
+        SqliteTransaction transaction, long at, CancellationToken token)
     {
-        await using var connection = await OpenAsync();
-        using var transaction = connection.BeginTransaction();
-
         var removed = new List<(string Id, string? DataFile)>();
         await using (var select = connection.CreateCommand())
         {
             select.Transaction = transaction;
             select.CommandText = "SELECT Id, DataFile FROM Items";
 
-            await using var reader = await select.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
+            await using var reader = await select.ExecuteReaderAsync(token);
+            while (await reader.ReadAsync(token))
                 removed.Add((reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetString(1)));
         }
 
@@ -214,7 +208,7 @@ internal partial class ClipboardStore
         {
             delete.Transaction = transaction;
             delete.CommandText = "DELETE FROM Items";
-            await delete.ExecuteNonQueryAsync();
+            await delete.ExecuteNonQueryAsync(token);
         }
 
         await using (var meta = connection.CreateCommand())
@@ -224,10 +218,14 @@ internal partial class ClipboardStore
                 "INSERT INTO Meta (Key, Value) VALUES ('history.clearedAt', $value) " +
                 "ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value";
             meta.Parameters.AddWithValue("$value", at.ToString());
-            await meta.ExecuteNonQueryAsync();
+            await meta.ExecuteNonQueryAsync(token);
         }
 
-        transaction.Commit();
+        return removed;
+    }
+
+    private async Task ApplyClearAsync(long at, List<(string Id, string? DataFile)> removed)
+    {
         ClearAt = at;
         _progress.Clear();
 
@@ -238,16 +236,23 @@ internal partial class ClipboardStore
         }
 
         await BlobStore.GarbageCollectAsync([]);
-        return at;
     }
 
-    private static async Task<long> ReadClearAtAsync(SqliteConnection connection)
+    private static async Task<long> ReadClearAtAsync(SqliteConnection connection, SqliteTransaction? transaction,
+        CancellationToken token)
     {
         await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = "SELECT Value FROM Meta WHERE Key = 'history.clearedAt'";
 
-        var value = await command.ExecuteScalarAsync();
+        var value = await command.ExecuteScalarAsync(token);
         return value is string text && long.TryParse(text, out var at) ? at : 0;
+    }
+
+    private async Task<long> ReadClearAtAsync()
+    {
+        var result = await _database.ReadAsync((connection, token) => ReadClearAtAsync(connection, null, token));
+        return result.GetOrThrow();
     }
 
     /// <summary>Adds an item once. Returns false when the id is already known or the item predates a clear.</summary>
@@ -256,14 +261,10 @@ internal partial class ClipboardStore
         if (record.At <= ClearAt)
             return false;
 
-        await _writeGate.WaitAsync();
-        try
+        var result = await _database.WriteAsync(async (connection, transaction, token) =>
         {
-            if (record.At <= ClearAt)
-                return false;
-
-            await using var connection = await OpenAsync();
-            using var transaction = connection.BeginTransaction();
+            if (record.At <= await ReadClearAtAsync(connection, transaction, token))
+                return (Added: false, Removed: new List<(string Id, string? DataFile)>(), Hashes: new List<string>());
 
             await using var command = connection.CreateCommand();
             command.Transaction = transaction;
@@ -278,18 +279,36 @@ internal partial class ClipboardStore
                 """;
 
             AddRecordParameters(command, record);
-            var added = await command.ExecuteNonQueryAsync() > 0;
+            var added = await command.ExecuteNonQueryAsync(token) > 0;
 
+            var removed = new List<(string Id, string? DataFile)>();
+            var hashes = new List<string>();
             if (added)
-                await TrimAsync(connection, transaction);
+            {
+                removed = await TrimAsync(connection, transaction, token);
+                if (removed.Count > 0)
+                    hashes = new List<string>(await ReadHashesAsync(connection, transaction, token));
+            }
 
-            transaction.Commit();
-            return added;
-        }
-        finally
+            return (Added: added, Removed: removed, Hashes: hashes);
+        });
+        result.GetOrThrow();
+
+        var (added, removedItems, removedHashes) = result.Value;
+        if (added)
         {
-            _writeGate.Release();
+            foreach (var (id, dataFile) in removedItems)
+            {
+                await DeleteBinaryAsync(dataFile);
+                await ClipboardFiles.DeleteViewAsync(id);
+                _progress.TryRemove(id, out _);
+            }
+
+            if (removedItems.Count > 0)
+                await BlobStore.GarbageCollectAsync(removedHashes);
         }
+
+        return added;
     }
 
     public Task MarkPendingAsync(string id, string peerId) => UpdateDeliveryAsync(id, peerId, DeliveryState.Pending);
@@ -312,37 +331,30 @@ internal partial class ClipboardStore
     /// <summary>Marks a received file item complete.</summary>
     public async Task CompleteFileAsync(string id)
     {
-        await _writeGate.WaitAsync();
-        try
+        var result = await _database.WriteAsync(async (connection, transaction, token) =>
         {
-            await using var connection = await OpenAsync();
             await using var command = connection.CreateCommand();
+            command.Transaction = transaction;
             command.CommandText = "UPDATE Items SET Progress = TotalBytes WHERE Id = $id";
             command.Parameters.AddWithValue("$id", id);
-            await command.ExecuteNonQueryAsync();
-            _progress.TryRemove(id, out _);
-        }
-        finally
-        {
-            _writeGate.Release();
-        }
+            await command.ExecuteNonQueryAsync(token);
+        });
+        result.GetOrThrow();
+        _progress.TryRemove(id, out _);
     }
 
     /// <summary>Forgets a device's delivery state when it is unpaired.</summary>
     public async Task ForgetPeerAsync(string peerId)
     {
-        await _writeGate.WaitAsync();
-        try
+        var result = await _database.WriteAsync(async (connection, transaction, token) =>
         {
-            await using var connection = await OpenAsync();
-            using var transaction = connection.BeginTransaction();
             await using var select = connection.CreateCommand();
             select.Transaction = transaction;
             select.CommandText = $"SELECT {SelectColumns} FROM Items";
 
             var changed = new List<ClipboardRecord>();
-            await using (var reader = await select.ExecuteReaderAsync())
-                while (await reader.ReadAsync())
+            await using (var reader = await select.ExecuteReaderAsync(token))
+                while (await reader.ReadAsync(token))
                     changed.Add(ReadRecord(reader));
 
             foreach (var record in changed)
@@ -352,50 +364,42 @@ internal partial class ClipboardStore
                 touched |= record.FailedFor.RemoveAll(peer => peer == peerId) > 0;
 
                 if (touched)
-                    await UpdateAsync(connection, transaction, record);
+                    await UpdateAsync(connection, transaction, record, token);
             }
-
-            transaction.Commit();
-        }
-        finally
-        {
-            _writeGate.Release();
-        }
+        });
+        result.GetOrThrow();
     }
 
     /// <summary>Removes an item and its local files.</summary>
     public async Task RemoveAsync(string id)
     {
-        await _writeGate.WaitAsync();
-        try
-        {
-            await using var connection = await OpenAsync();
-            using var transaction = connection.BeginTransaction();
-            var record = await ReadOneAsync(connection, transaction, id);
-
-            if (record is null)
+        var result = await _database.WriteAsync<(ClipboardRecord Record, IEnumerable<string> Hashes)?>(
+            async (connection, transaction, token) =>
             {
-                transaction.Commit();
-                return;
-            }
+                var record = await ReadOneAsync(connection, transaction, id, token);
 
-            await using (var command = connection.CreateCommand())
-            {
-                command.Transaction = transaction;
-                command.CommandText = "DELETE FROM Items WHERE Id = $id";
-                command.Parameters.AddWithValue("$id", id);
-                await command.ExecuteNonQueryAsync();
-            }
+                if (record is null)
+                    return null;
 
-            transaction.Commit();
-            await DeleteRecordFilesAsync(record);
-            _progress.TryRemove(id, out _);
-            await BlobStore.GarbageCollectAsync(await ReadHashesAsync());
-        }
-        finally
-        {
-            _writeGate.Release();
-        }
+                await using (var command = connection.CreateCommand())
+                {
+                    command.Transaction = transaction;
+                    command.CommandText = "DELETE FROM Items WHERE Id = $id";
+                    command.Parameters.AddWithValue("$id", id);
+                    await command.ExecuteNonQueryAsync(token);
+                }
+
+                var hashes = await ReadHashesAsync(connection, transaction, token);
+                return (record, hashes);
+            });
+        result.GetOrThrow();
+
+        if (result.Value is not { Record: var removed, Hashes: var hashes })
+            return;
+
+        await DeleteRecordFilesAsync(removed);
+        _progress.TryRemove(id, out _);
+        await BlobStore.GarbageCollectAsync(hashes);
     }
 
     /// <summary>Drops blobs no item refers to, for example after a refused capture.</summary>
@@ -404,18 +408,12 @@ internal partial class ClipboardStore
 
     private async Task UpdateDeliveryAsync(string id, string peerId, DeliveryState state)
     {
-        await _writeGate.WaitAsync();
-        try
+        var result = await _database.WriteAsync(async (connection, transaction, token) =>
         {
-            await using var connection = await OpenAsync();
-            using var transaction = connection.BeginTransaction();
-            var record = await ReadOneAsync(connection, transaction, id);
+            var record = await ReadOneAsync(connection, transaction, id, token);
 
             if (record is null)
-            {
-                transaction.Commit();
                 return;
-            }
 
             switch (state)
             {
@@ -439,16 +437,13 @@ internal partial class ClipboardStore
                     break;
             }
 
-            await UpdateAsync(connection, transaction, record);
-            transaction.Commit();
-        }
-        finally
-        {
-            _writeGate.Release();
-        }
+            await UpdateAsync(connection, transaction, record, token);
+        });
+        result.GetOrThrow();
     }
 
-    private async Task TrimAsync(SqliteConnection connection, SqliteTransaction transaction)
+    private static async Task<List<(string Id, string? DataFile)>> TrimAsync(SqliteConnection connection,
+        SqliteTransaction transaction, CancellationToken token)
     {
         var limit = Math.Clamp(SettingsService.Instance.Current.HistoryLimit, 10, 5000);
         var removed = new List<(string Id, string? DataFile)>();
@@ -459,53 +454,48 @@ internal partial class ClipboardStore
             select.CommandText = "SELECT Id, DataFile FROM Items ORDER BY At DESC LIMIT -1 OFFSET $limit";
             select.Parameters.AddWithValue("$limit", limit);
 
-            await using var reader = await select.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
+            await using var reader = await select.ExecuteReaderAsync(token);
+            while (await reader.ReadAsync(token))
                 removed.Add((reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetString(1)));
         }
 
-        foreach (var (id, dataFile) in removed)
+        foreach (var (id, _) in removed)
         {
             await using var delete = connection.CreateCommand();
             delete.Transaction = transaction;
             delete.CommandText = "DELETE FROM Items WHERE Id = $id";
             delete.Parameters.AddWithValue("$id", id);
-            await delete.ExecuteNonQueryAsync();
-
-            await DeleteBinaryAsync(dataFile);
-            await ClipboardFiles.DeleteViewAsync(id);
-            _progress.TryRemove(id, out _);
+            await delete.ExecuteNonQueryAsync(token);
         }
 
-        if (removed.Count > 0)
-            await BlobStore.GarbageCollectAsync(await ReadHashesAsync(connection, transaction));
+        return removed;
     }
 
-    private async Task MigrateLegacyAsync(SqliteConnection connection)
+    private async Task MigrateLegacyAsync()
     {
         if (!File.Exists(LegacyPath))
             return;
 
         try
         {
-            await using (var count = connection.CreateCommand())
+            var countResult = await _database.ReadAsync(async (connection, token) =>
             {
+                await using var count = connection.CreateCommand();
                 count.CommandText = "SELECT COUNT(*) FROM Items";
-                if (Convert.ToInt64(await count.ExecuteScalarAsync()) > 0)
-                {
-                    File.Move(LegacyPath, LegacyPath + ".migrated", true);
-                    return;
-                }
+                return Convert.ToInt64(await count.ExecuteScalarAsync(token));
+            });
+
+            if (countResult.GetOrThrow() > 0)
+            {
+                File.Move(LegacyPath, LegacyPath + ".migrated", true);
+                return;
             }
 
             var json = await File.ReadAllTextAsync(LegacyPath);
             var stored = JsonSerializer.Deserialize(json, AppJsonContext.Default.ClipboardRecordArray) ?? [];
 
-            await _writeGate.WaitAsync();
-            try
+            var migrate = await _database.WriteAsync(async (connection, transaction, token) =>
             {
-                using var transaction = connection.BeginTransaction();
-
                 foreach (var record in stored)
                 {
                     await using var insert = connection.CreateCommand();
@@ -520,15 +510,10 @@ internal partial class ClipboardStore
                              $totalBytes, $progress, $files, $roots, $pending, $delivered, $failed);
                         """;
                     AddRecordParameters(insert, record);
-                    await insert.ExecuteNonQueryAsync();
+                    await insert.ExecuteNonQueryAsync(token);
                 }
-
-                transaction.Commit();
-            }
-            finally
-            {
-                _writeGate.Release();
-            }
+            });
+            migrate.GetOrThrow();
 
             File.Move(LegacyPath, LegacyPath + ".migrated", true);
             Constants.Logger.Information("Migrated {Count} clipboard items from history.json", stored.Length);
@@ -539,18 +524,20 @@ internal partial class ClipboardStore
         }
     }
 
-    private async Task CleanupAsync(SqliteConnection connection)
+    private async Task CleanupAsync()
     {
         var localId = DeviceIdentity.Instance.Id;
-        var items = new List<ClipboardRecord>();
-
-        await using (var command = connection.CreateCommand())
+        var itemsResult = await _database.ReadAsync(async (connection, token) =>
         {
+            var items = new List<ClipboardRecord>();
+            await using var command = connection.CreateCommand();
             command.CommandText = $"SELECT {SelectColumns} FROM Items";
-            await using var reader = await command.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
+            await using var reader = await command.ExecuteReaderAsync(token);
+            while (await reader.ReadAsync(token))
                 items.Add(ReadRecord(reader));
-        }
+            return items;
+        });
+        var items = itemsResult.GetOrThrow();
 
         var incomplete = items
             .Where(item => item.Kind == "file" &&
@@ -560,28 +547,23 @@ internal partial class ClipboardStore
 
         if (incomplete.Length > 0)
         {
-            await _writeGate.WaitAsync();
-            try
+            var deleteResult = await _database.WriteAsync(async (connection, transaction, token) =>
             {
-                using var transaction = connection.BeginTransaction();
-
                 foreach (var item in incomplete)
                 {
                     await using var delete = connection.CreateCommand();
                     delete.Transaction = transaction;
                     delete.CommandText = "DELETE FROM Items WHERE Id = $id";
                     delete.Parameters.AddWithValue("$id", item.Id);
-                    await delete.ExecuteNonQueryAsync();
-
-                    await DeleteRecordFilesAsync(item);
-                    items.Remove(item);
+                    await delete.ExecuteNonQueryAsync(token);
                 }
+            });
+            deleteResult.GetOrThrow();
 
-                transaction.Commit();
-            }
-            finally
+            foreach (var item in incomplete)
             {
-                _writeGate.Release();
+                await DeleteRecordFilesAsync(item);
+                items.Remove(item);
             }
         }
 
@@ -607,20 +589,20 @@ internal partial class ClipboardStore
 
     private async Task<IEnumerable<string>> ReadHashesAsync()
     {
-        await using var connection = await OpenAsync();
-        return await ReadHashesAsync(connection, null);
+        var result = await _database.ReadAsync((connection, token) => ReadHashesAsync(connection, null, token));
+        return result.GetOrThrow();
     }
 
     private static async Task<IEnumerable<string>> ReadHashesAsync(SqliteConnection connection,
-        SqliteTransaction? transaction)
+        SqliteTransaction? transaction, CancellationToken token)
     {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = "SELECT Files FROM Items WHERE Files IS NOT NULL";
 
         var hashes = new List<string>();
-        await using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
+        await using var reader = await command.ExecuteReaderAsync(token);
+        while (await reader.ReadAsync(token))
         {
             var files = JsonSerializer.Deserialize(reader.GetString(0), AppJsonContext.Default.ClipboardFileEntryArray);
             if (files is null)
@@ -634,15 +616,15 @@ internal partial class ClipboardStore
     }
 
     private static async Task<ClipboardRecord?> ReadOneAsync(SqliteConnection connection,
-        SqliteTransaction transaction, string id)
+        SqliteTransaction transaction, string id, CancellationToken token)
     {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = $"SELECT {SelectColumns} FROM Items WHERE Id = $id";
         command.Parameters.AddWithValue("$id", id);
 
-        await using var reader = await command.ExecuteReaderAsync();
-        return await reader.ReadAsync() ? ReadRecord(reader) : null;
+        await using var reader = await command.ExecuteReaderAsync(token);
+        return await reader.ReadAsync(token) ? ReadRecord(reader) : null;
     }
 
     private static ClipboardRecord ReadRecord(SqliteDataReader reader) => new()
@@ -674,7 +656,7 @@ internal partial class ClipboardStore
     }
 
     private static async Task UpdateAsync(SqliteConnection connection, SqliteTransaction transaction,
-        ClipboardRecord record)
+        ClipboardRecord record, CancellationToken token)
     {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
@@ -688,7 +670,7 @@ internal partial class ClipboardStore
             WHERE Id = $id;
             """;
         AddRecordParameters(command, record);
-        await command.ExecuteNonQueryAsync();
+        await command.ExecuteNonQueryAsync(token);
     }
 
     private static void AddRecordParameters(SqliteCommand command, ClipboardRecord record)
@@ -764,18 +746,6 @@ internal partial class ClipboardStore
                     File.Delete(path);
             }).OnFailure(ex => Constants.Logger.Debug(ex, "Failed to delete {Path}", relativePath));
         });
-    }
-
-    private async Task<SqliteConnection> OpenAsync()
-    {
-        var connection = new SqliteConnection(_connectionString);
-        await connection.OpenAsync();
-
-        await using var command = connection.CreateCommand();
-        command.CommandText = "PRAGMA busy_timeout=5000;";
-        await command.ExecuteNonQueryAsync();
-
-        return connection;
     }
 
     private enum DeliveryState

@@ -21,6 +21,9 @@ internal sealed class SettingsService() : SettingsServiceBase<SettingsService, A
     private const string Header =
         "# ClipboardSync settings. Rewritten when settings are saved; comments are not preserved.";
 
+    /// <summary>The payload the interface reads, for the startup bootstrap.</summary>
+    public SettingsPayload CurrentPayload => Payload(Current);
+
     /// <summary>The language both the backend and the interface use.</summary>
     public string Language => Current.Language;
 

@@ -27,9 +27,7 @@ export async function pullEvent<T>(message: NativeMessage): Promise<T | null> {
 export function onPushedEvent<T>(type: string, handler: (payload: T) => void): () => void {
     if (!Native.available) return () => undefined;
 
-    return Native.on((message) => {
-        if (message.type !== type) return;
-
+    return Native.on(type, (message) => {
         void pullEvent<T>(message).then(
             (payload) => {
                 if (payload !== null) handler(payload);

@@ -31,10 +31,9 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <!-- A release build answers the interface through the app's own scheme and has no HTTP
-             server, so the ASP.NET shared framework is only a debug-build dependency. Leaving it
-             out of the publish keeps Kestrel and its dependencies out of the app entirely. -->
-        <FrameworkReference Include="Microsoft.AspNetCore.App" Condition="'$(Configuration)' == 'Debug'"/>
+        <!-- StaticServer listens on a Unix socket (or a fixed dev port) for the data routes in
+             both builds, so Kestrel is part of the shipped app. -->
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
     </ItemGroup>
 
     <ItemGroup>
@@ -51,17 +50,16 @@
              commands and the scheme resource handler this app uses. The nuget.org package of the same
              name is a different build and is not a substitute. Pinned: the app ships what it was built
              and tested against. -->
-        <PackageReference Include="Photino.NET.Rs" Version="4.4.10" />
+        <PackageReference Include="Photino.NET.Rs" Version="4.4.13" />
         <!-- A dependency is only a minimum version, so the native runtime is named here too and kept at
              the build the managed package was released with. -->
-        <PackageReference Include="Photino.Native.Rs" Version="0.5.7" />
-        <!-- The 4.4.8 packages carry native 0.5.6, which restores the window icon. -->
+        <PackageReference Include="Photino.Native.Rs" Version="0.6.2" />
         <PackageReference Include="System.Drawing.Common" Version="11.*" />
         <!-- PhotinoNETUtils brings its own dependencies; its shell links go through Photino.NET's
              native shortcut API. -->
         <PackageReference Include="Serilog" Version="4.*" />
         <PackageReference Include="Serilog.Sinks.Console" Version="6.*" />
-        <PackageReference Include="Serilog.Sinks.File" Version="7.*" />
+        <PackageReference Include="Serilog.Sinks.File" Version="8.*" />
         <PackageReference Include="Tomlyn" Version="2.*" />
     </ItemGroup>
 
@@ -99,7 +97,10 @@
     </Target>
 
     <ItemGroup>
-        <PackageReference Include="Photino.NET.Utils" Version="0.54.8" GeneratePathProperty="true" />
+        <PackageReference Include="Photino.NET.Utils" Version="0.55.4" GeneratePathProperty="true" />
+        <!-- The generator in Photino.NET.Utils 0.55.x is built against Roslyn 5.13; the SDK's own
+             compiler is 5.12, which would skip the analyzer and its generated singleton members. -->
+        <PackageReference Include="Microsoft.Net.Compilers.Toolset" Version="5.13.0" PrivateAssets="all" />
     </ItemGroup>
 
     <ItemGroup>

@@ -1,9 +1,21 @@
 using System.Text.Json;
+using PhotinoNetUtils.Localization;
+using PhotinoNetUtils.Services;
 
 namespace ClipboardSync.Messaging;
 
 // Response bodies. These are named records rather than anonymous types because the
 // source-generated JSON context has to know every shape the app can serialize.
+
+/// <summary>
+///     Body for <c>app.bootstrap</c>: the initial state the interface needs on load in one round
+///     trip. Every field keeps the exact shape of its individual message and stays available there
+///     for reloads, settings changes and compatibility.
+/// </summary>
+internal sealed record AppBootstrapPayload(
+    AppInfoPayload Info,
+    SettingsPayload Settings,
+    LocalePayload I18n);
 
 /// <summary>Body for a bare <c>{ "ok": true }</c> acknowledgement.</summary>
 internal sealed record OkPayload(bool Ok = true);

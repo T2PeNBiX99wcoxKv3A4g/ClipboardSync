@@ -1,20 +1,25 @@
 import {useEffect, useState} from "react";
 import {Native} from "@t2penbix99wcoxkv3a4g/photino-net-utils";
 import {getAppInfo} from "../api/system";
-import {onPushedEvent} from "../api/events";
 
 /** Body of `window.state`: whether the window is maximized. */
 interface WindowState {
     maximized?: boolean;
 }
 
-/** Window buttons: the maximized state arrives as a ping and the body is read back from the host. */
+/** Window buttons: the host pushes the maximized state with each window state change. */
 export function useWindowControls() {
     const [maximized, setMaximized] = useState(false);
 
-    useEffect(() => onPushedEvent<WindowState>("window.state", (state) => {
-        if (typeof state.maximized === "boolean") setMaximized(state.maximized);
-    }), []);
+    useEffect(() => {
+        if (!Native.available)
+            return;
+
+        return Native.on("window.state", (message) => {
+            const state = message.data as WindowState | undefined;
+            if (typeof state?.maximized === "boolean") setMaximized(state.maximized);
+        });
+    }, []);
 
     return {
         maximized,
@@ -25,25 +30,35 @@ export function useWindowControls() {
 }
 
 /**
- * Whether the interface has to paint the window's rounded corners right now. The host reports that in
- * `app.info` (`rounded`), and it stops while the window is maximized: a maximized window covers the
- * screen, so its corners are the screen's.
+ * Whether the interface has to paint the window's rounded corners right now. It reads the host's
+ * rounded flag through the cached `app.info` helper instead of issuing another request, and follows
+ * `window.state` for the maximized state.
  */
 export function useWindowCorners(): boolean {
     const [rounded, setRounded] = useState(false);
-    const {maximized} = useWindowControls();
+    const [maximized, setMaximized] = useState(false);
 
     useEffect(() => {
-        if (!Native.available) return;
+        if (!Native.available)
+            return;
 
         let cancelled = false;
 
         void getAppInfo().then((info) => {
-            if (!cancelled) setRounded(info.rounded === true);
+            if (!cancelled)
+                setRounded(info.rounded === true);
         }, () => undefined);
+
+        const unsubscribe = Native.on("window.state", (message) => {
+            const state = message.data as WindowState | undefined;
+
+            if (typeof state?.maximized === "boolean")
+                setMaximized(state.maximized);
+        });
 
         return () => {
             cancelled = true;
+            unsubscribe();
         };
     }, []);
 
