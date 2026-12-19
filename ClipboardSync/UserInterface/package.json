@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "node node_modules/@t2penbix99wcoxkv3a4g/photino-net-utils/scripts/generate-code.mjs",
     "build": "tsc -b && vite build && node node_modules/@t2penbix99wcoxkv3a4g/photino-net-utils/scripts/copy-build.mjs",
     "preview": "vite preview",
     "attributions": "node node_modules/@t2penbix99wcoxkv3a4g/photino-net-utils/scripts/generate-attributions.mjs",
