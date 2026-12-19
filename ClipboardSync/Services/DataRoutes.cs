@@ -18,17 +18,11 @@ internal static class DataRoutes
         app.MapGet($"/data/{token}/image/{{id}}", ImageAsync);
     }
 
-    private static async Task<IResult> HistoryAsync()
-    {
-        var (body, total) = await DataPlane.HistoryAsync();
-        return Block(body, total);
-    }
+    private static async Task<IResult> HistoryAsync() =>
+        DataBlockResults.Block(await DataPlane.HistoryAsync());
 
-    private static async Task<IResult> DevicesAsync()
-    {
-        var (body, total) = await DataPlane.DevicesAsync();
-        return Block(body, total);
-    }
+    private static async Task<IResult> DevicesAsync() =>
+        DataBlockResults.Block(await DataPlane.DevicesAsync());
 
     private static async Task<IResult> ImageAsync(string id)
     {
@@ -39,11 +33,4 @@ internal static class DataRoutes
             : BinaryContent.File(file, "image/png", range: false,
                 lastModified: File.GetLastWriteTimeUtc(file), maxAge: TimeSpan.FromMinutes(10));
     }
-
-    private static IResult Block(byte[] body, int total) =>
-        BinaryContent.Bytes(body, DataBlock.ContentType,
-            headers: new Dictionary<string, string>
-            {
-                [DataBlock.TotalHeader] = total.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            });
 }

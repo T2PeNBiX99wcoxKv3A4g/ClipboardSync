@@ -1,4 +1,3 @@
-using System.Text.Json;
 using PhotinoNetUtils.Localization;
 using PhotinoNetUtils.Services;
 
@@ -37,12 +36,6 @@ internal sealed record SettingsPayload(
 
 /// <summary>Payload for <c>app.navigate</c>: the page the tray asked the interface to open.</summary>
 internal sealed record AppNavigatePayload(string Page);
-
-/// <summary>Request body for <c>app.pull</c>: which pushed event's body the page wants.</summary>
-internal sealed record EventPullRequest(string Type);
-
-/// <summary>Body for <c>app.pull</c>: the newest body the host pushed for that event type.</summary>
-internal sealed record AppEventPayload(string Type, JsonElement? Data);
 
 /// <summary>Body for <c>system.openUrl</c>.</summary>
 internal sealed record OpenUrlRequest(string Url);

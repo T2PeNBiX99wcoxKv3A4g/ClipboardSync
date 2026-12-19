@@ -15,8 +15,7 @@ internal sealed class SettingsService() : SettingsServiceBase<SettingsService, A
         AppTomlContext.Default.AppSettings,
         json => JsonSerializer.Deserialize(json, AppJsonContext.Default.AppSettings),
         Path.Combine(Constants.SettingsDirectory, "settings.json"),
-        Header),
-    (type, data) => WindowManager.Instance.NotifyMainWindow(type, data))
+        Header))
 {
     private const string Header =
         "# ClipboardSync settings. Rewritten when settings are saved; comments are not preserved.";

@@ -4,6 +4,7 @@ using ClipboardSync.Messaging;
 using ClipboardSync.Models;
 using ClipboardSync.Platform;
 using ClipboardSync.Security;
+using PhotinoNetUtils.Hosting;
 using PhotinoNetUtils.Messaging;
 
 namespace ClipboardSync.Services;
@@ -1140,11 +1141,11 @@ internal partial class SyncService
 
     private void PublishDevices() =>
         // A ping, not the board: the window fetches it from the local server.
-        WindowManager.Instance.NotifyMainWindow("devices.changed", null);
+        WebViewEvents.Notify("devices.changed");
 
     private void PublishHistory() =>
         // A ping, not the list: the window fetches it from the local server.
-        WindowManager.Instance.NotifyMainWindow("history.changed", null);
+        WebViewEvents.Notify("history.changed");
 
     private void PublishProgress()
     {

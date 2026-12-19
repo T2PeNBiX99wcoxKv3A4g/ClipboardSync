@@ -1,6 +1,7 @@
 using ClipboardSync.Messaging;
 using ClipboardSync.Models;
 using ClipboardSync.Security;
+using PhotinoNetUtils.Hosting;
 using PhotinoNetUtils.Messaging;
 
 namespace ClipboardSync.Services;
@@ -40,7 +41,7 @@ internal partial class PairingService
         }
 
         WindowManager.Instance.RunOnMainWindow(() => WindowManager.Instance.ShowMainWindow("devices"));
-        WindowManager.Instance.NotifyMainWindow("pair.request",
+        WebViewEvents.Notify("pair.request",
             new PairRequestPayload(requestId, prompt.DeviceId, prompt.DeviceName, prompt.Code));
 
         try
@@ -79,7 +80,7 @@ internal partial class PairingService
     {
         if (!await _outgoing.WaitAsync(0))
         {
-            Push("pair.result", new PairResultPayload(false, null, null, "Another pairing is already in progress."));
+            WebViewEvents.Notify("pair.result", new PairResultPayload(false, null, null, "Another pairing is already in progress."));
             return;
         }
 
@@ -91,18 +92,18 @@ internal partial class PairingService
                 SettingsService.Instance.Current.DeviceName,
                 (code, device) =>
                 {
-                    Push("pair.code", new PairCodePayload(code, device.Id, device.Name));
+                    WebViewEvents.Notify("pair.code", new PairCodePayload(code, device.Id, device.Name));
                     return Task.CompletedTask;
                 }, cts.Token);
 
             await PeerStore.Instance.AddOrUpdateAsync(peer);
-            Push("pair.result", new PairResultPayload(true, peer.Id, peer.Name, null));
+            WebViewEvents.Notify("pair.result", new PairResultPayload(true, peer.Id, peer.Name, null));
             OnPeerPaired(peer);
         }
         catch (Exception ex)
         {
             Log.Information(ex, "Pairing with {Host}:{Port} failed", request.Host, request.Port);
-            Push("pair.result", new PairResultPayload(false, null, null, ex.Message));
+            WebViewEvents.Notify("pair.result", new PairResultPayload(false, null, null, ex.Message));
         }
         finally
         {
@@ -122,9 +123,6 @@ internal partial class PairingService
         incoming?.Decision.TrySetResult(request.Accept);
         return Task.FromResult<NativeResponse?>(context.Reply("pair.respond.result", new OkPayload()));
     }
-
-    private static void Push(string type, object payload) =>
-        WindowManager.Instance.NotifyMainWindow(type, payload);
 
     private sealed record IncomingPairing(
         string RequestId,

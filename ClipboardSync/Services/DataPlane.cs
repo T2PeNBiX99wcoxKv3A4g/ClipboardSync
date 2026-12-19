@@ -40,23 +40,21 @@ internal static class DataPlane
     }
 
     /// <summary>The history block and how many rows it was built from.</summary>
-    public static async Task<(byte[] Body, int Total)> HistoryAsync()
+    public static async Task<DataBlock> HistoryAsync()
     {
         // The window is already up while the store finishes its cleanup, so a first request can
         // arrive before the schema exists.
         await ClipboardStore.Instance.Ready;
 
-        var block = BuildHistory(await SyncService.Instance.HistoryForDataAsync());
-        return (block.Build(), block.Count);
+        return BuildHistory(await SyncService.Instance.HistoryForDataAsync());
     }
 
     /// <summary>The device board block and how many rows it was built from.</summary>
-    public static async Task<(byte[] Body, int Total)> DevicesAsync()
+    public static async Task<DataBlock> DevicesAsync()
     {
         await ClipboardStore.Instance.Ready;
 
-        var block = BuildDevices(await SyncService.Instance.DevicesForDataAsync());
-        return (block.Build(), block.Count);
+        return BuildDevices(await SyncService.Instance.DevicesForDataAsync());
     }
 
     /// <summary>The stored file of an image item, or null when there is none.</summary>

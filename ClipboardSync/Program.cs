@@ -5,6 +5,7 @@ using ClipboardSync.Services;
 using Photino.NET;
 using PhotinoNetUtils;
 using PhotinoNetUtils.Hosting;
+using PhotinoNetUtils.Interop;
 using PhotinoNetUtils.Localization;
 using PhotinoNetUtils.Messaging;
 using PhotinoNetUtils.Platform;
@@ -16,6 +17,7 @@ namespace ClipboardSync;
 
 internal static class Program
 {
+    private static ITrayIcon? _tray;
     [STAThread]
     private static void Main(string[] args)
     {
@@ -98,7 +100,8 @@ internal static class Program
 
             using var appInfo = new AppInfoService(new AppInfoOptions(
                 typeof(Program).Assembly, Constants.LogDirectory, AppBuild.Debug,
-                () => WindowManager.Instance.DrawsWindowCorners));
+                () => WindowManager.Instance.DrawsWindowCorners,
+                () => WindowManager.Instance.CloseToTray));
             using var startup = new StartupService(new StartupRegistration(
                 typeof(Program).Assembly, Constants.Name, "edit-paste",
                 "Clipboard sharing across your devices"));
@@ -110,7 +113,7 @@ internal static class Program
                 AssetPattern: "ClipboardSync-{version}-win-x64.msi",
                 LogDirectory: Constants.LogDirectory,
                 Shutdown: () => WindowManager.Instance.Exit(),
-                Notify: (type, data) => WindowManager.Instance.NotifyMainWindow(type, data)));
+                Notify: WebViewEvents.Notify));
 
             // Touching each singleton constructs it, which is what registers its message handlers.
             _ = LinkService.Instance;
@@ -125,8 +128,7 @@ internal static class Program
             // host gets the window instead: hiding it there would leave no way back into it. The
             // icon's own answer is only asked for once the window exists (below); asked for here, it
             // would only say that nothing exists yet.
-            var hasTray = OperatingSystem.IsWindows() ||
-                          OperatingSystem.IsLinux() && LinuxDiagnostics.AppIndicatorLibrary is not null;
+            var hasTray = TrayIconFactory.IsSupported;
             manager.ShowMainWindowOnStartup = !SettingsService.Instance.Current.StartHidden || !hasTray;
 
             manager.MainWindowCreated +=
@@ -149,7 +151,6 @@ internal static class Program
 
             using var termination = TerminationSignals.Handle(manager.Exit);
             manager.Run();
-            PhotinoTray.Hide();
 
             Log.Information("Exiting");
         }
@@ -162,6 +163,8 @@ internal static class Program
         }
         finally
         {
+            _tray?.Dispose();
+            _tray = null;
             Logging.Shutdown();
         }
     }
@@ -232,38 +235,21 @@ internal static class Program
     {
         var manager = WindowManager.Instance;
 
-        var visible = PhotinoTray.Show(
+        var tray = TrayIconFactory.CreateStandard(
+            Constants.Name,
             Constants.WindowTitle,
             manager.IconPath,
-            [
-                new PhotinoTrayMenuItem
-                {
-                    Id = "open",
-                    Label = Localization.Get("tray.open"),
-                    Clicked = () => manager.ShowMainWindow()
-                },
-                new PhotinoTrayMenuItem
-                {
-                    Id = "reload",
-                    Label = Localization.Get("tray.reload"),
-                    Clicked = manager.ReloadWebView
-                },
-                new PhotinoTrayMenuItem
-                {
-                    Id = "settings",
-                    Label = Localization.Get("tray.settings"),
-                    Clicked = () => manager.ShowMainWindow("settings")
-                },
-                new PhotinoTrayMenuItem
-                {
-                    Id = "exit",
-                    Label = Localization.Get("tray.exit"),
-                    SeparatorBefore = true,
-                    Clicked = manager.Exit
-                }
-            ],
-            () => manager.ShowMainWindow());
+            Localization.Get("tray.open"),
+            Localization.Get("tray.settings"),
+            Localization.Get("tray.exit"),
+            () => manager.ShowMainWindow(),
+            () => manager.ShowMainWindow("settings"),
+            manager.Exit,
+            manager.ReloadWebView,
+            Localization.Get("tray.reload"));
 
+        _tray = tray;
+        var visible = tray.Start();
         Log.Information("Tray icon created: {Visible}", visible);
         return visible;
     }

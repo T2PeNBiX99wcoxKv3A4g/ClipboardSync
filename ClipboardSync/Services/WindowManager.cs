@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Text.Json;
 using ClipboardSync.Messaging;
 using Photino.NET;
 using PhotinoNetUtils.Hosting;
@@ -24,8 +23,6 @@ internal partial class WindowManager
     /// </summary>
     internal static string WebViewDataPath { get; set; } = Path.Combine(Constants.DataDirectory, "webview");
 
-    private readonly Lock _gate = new();
-
     /// <summary>
     ///     How long the window may stay hidden before its page is dropped. A window that comes back
     ///     within it is exactly as fast as before; one left in the tray gives the page's memory back
@@ -39,25 +36,9 @@ internal partial class WindowManager
     /// <summary>How long a hidden start waits for the interface to report in before hiding anyway.</summary>
     private static readonly TimeSpan StartupHideTimeout = TimeSpan.FromSeconds(10);
 
-    /// <summary>
-    ///     The newest event of each type, held until the page reports in again. Only the payload is
-    ///     kept, so nothing is serialized until the page is really able to receive it.
-    /// </summary>
-    private readonly Dictionary<string, PendingEvent> _pending = new();
-
-    /// <summary>
-    ///     The newest event of each type as it was pushed, so a page that only received a ping can
-    ///     read the body back through <c>app.pull</c>. The payload is serialized only when pulled.
-    /// </summary>
-    private readonly Dictionary<string, object?> _latest = new();
-
     private bool _allowClose;
     private bool _hideWhenRendered;
-    private bool _maximized;
     private PhotinoWindow? _mainWindow;
-
-    /// <summary>Whether the interface has reported in; before that, pushing an event to it crashes.</summary>
-    private bool _mainWindowReady;
 
     private PageSuspension? _pageSuspension;
     private WebViewRecovery? _webViewRecovery;
@@ -67,7 +48,7 @@ internal partial class WindowManager
     /// </summary>
     private readonly ConditionalWeakTable<PhotinoWindow, SchemeServer> _schemes = new();
 
-    private WindowManager() => NativeBridge.MessageReceived += HandleMessageAsync;
+    private WindowManager() => WebViewEvents.Ready += HideWhenRendered;
 
     /// <summary>
     ///     The local data plane the scheme forwards <c>/data</c> requests to. Set before any window
@@ -141,8 +122,8 @@ internal partial class WindowManager
                 _ = NativeBridge.HandleMessageAsync(sender as PhotinoWindow, message))
             // The maximize state is reported back when the window manager changes it, not only when
             // this app asks, so the interface's button always matches the window.
-            .RegisterMaximizedHandler((_, _) => NotifyWindowState(_maximized = true))
-            .RegisterRestoredHandler((_, _) => NotifyWindowState(_maximized = false))
+            .RegisterMaximizedHandler((_, _) => NotifyWindowState(true))
+            .RegisterRestoredHandler((_, _) => NotifyWindowState(false))
             .RegisterResourceHandler(AppScheme, HandleResource)
             .RegisterWindowClosingHandler((_, _) =>
             {
@@ -204,6 +185,9 @@ internal partial class WindowManager
         });
 
         _webViewRecovery = WebViewRecovery.Attach(window, AppUrl);
+        // The shared event pump queues pushes and answers the window commands until the page reports
+        // ready; Attach has to run before the page starts loading.
+        WebViewEvents.Attach(window);
         window.Load(AppUrl);
         _mainWindow = window;
 
@@ -211,11 +195,7 @@ internal partial class WindowManager
         // enough. The service also brings it back before the window appears, and tells us to hold
         // pushes until the interface reports in again.
         _pageSuspension = new PageSuspension(window, SuspendDelay);
-        _pageSuspension.Suspended += () =>
-        {
-            lock (_gate)
-                _mainWindowReady = false;
-        };
+        _pageSuspension.Suspended += WebViewEvents.Hold;
         _pageSuspension.Resumed += AskInterfaceToReportIn;
     }
 
@@ -256,7 +236,7 @@ internal partial class WindowManager
         });
 
         if (page is { Length: > 0 })
-            NotifyMainWindow("app.navigate", new AppNavigatePayload(page));
+            WebViewEvents.Notify("app.navigate", new AppNavigatePayload(page));
     }
 
     public void HideMainWindow()
@@ -276,61 +256,15 @@ internal partial class WindowManager
     /// </summary>
     private void AskInterfaceToReportIn()
     {
-        var message = SerializeEvent("app.resume", null);
-        if (message is not null)
-            Send(message, "app.resume");
+        Try.Run(() => _mainWindow?.SendWebMessage(NativeBridge.SerializeEvent("app.resume")))
+            .OnFailure(ex => Log.Warning(ex, "Failed to push app.resume to the interface"));
     }
 
     /// <summary>Runs an action on the UI thread, once the message loop is running.</summary>
     public void RunOnMainWindow(Action action) => _mainWindow?.Invoke(action);
 
-    /// <summary>
-    ///     Pushes an event to the interface with its body attached. Anything sent while the web view is
-    ///     still loading would abort the process, so the newest event of each type waits and is sent
-    ///     once the page is ready.
-    /// </summary>
-    /// <remarks>
-    ///     The body always travels with the event, the way the other apps in this family push theirs.
-    ///     A bare ping plus <c>app.pull</c> costs a second round trip per event, and a burst of them
-    ///     (an update download reports every 50 ms) comes back out of order: the page then applies an
-    ///     older percentage after a newer one and the progress bar jumps backwards.
-    /// </remarks>
-    public void NotifyMainWindow(string type, object? data)
-    {
-        // Sending to a web view that is still loading aborts the process, so the newest event of each
-        // type waits until the page reports in again; a page that mounts loads its own state anyway.
-        bool ready;
-
-        lock (_gate)
-        {
-            _latest[type] = data;
-            ready = _mainWindowReady;
-
-            if (!ready)
-                _pending[type] = new(type, data);
-        }
-
-        if (!ready)
-            return;
-
-        if (SerializeEvent(type, data) is { } message)
-            Send(message, type);
-    }
-
-    /// <summary>Serializes one unsolicited event, turning a payload failure into a logged warning.</summary>
-    private static string? SerializeEvent(string type, object? data)
-    {
-        var result = Try.Run(() => NativeBridge.SerializeEvent(type, data));
-
-        if (result.Exception is { } exception)
-            Constants.Logger.Warning(exception, "Could not serialize event {Type}", type);
-
-        return result.GetOrNull();
-    }
-
-    private void Send(string message, string type) =>
-        Try.Run(() => _mainWindow?.SendWebMessage(message))
-            .OnFailure(ex => Log.Warning(ex, "Failed to push {Type} to the interface", type));
+    private void NotifyWindowState(bool maximized) =>
+        WebViewEvents.Notify("window.state", new WindowStatePayload(maximized));
 
     /// <summary>
     ///     Hides the main window the way the close button does, but only once the interface has really
@@ -348,115 +282,12 @@ internal partial class WindowManager
         _ = Task.Delay(FirstRenderDelay).ContinueWith(_ => HideMainWindow());
     }
 
-    private void FlushPending()
-    {
-        PendingEvent[] pending;
-
-        lock (_gate)
-        {
-            pending = [.. _pending.Values];
-            _pending.Clear();
-        }
-
-        foreach (var item in pending)
-            if (SerializeEvent(item.Type, item.Data) is { } message)
-                Send(message, item.Type);
-    }
-
-    private Task<NativeResponse?> HandleMessageAsync(NativeContext context)
-    {
-        switch (context.Request.Type)
-        {
-            case "app.ready":
-                lock (_gate)
-                    _mainWindowReady = true;
-                FlushPending();
-                HideWhenRendered();
-                break;
-
-            case "window.minimize":
-                RunOnMainWindow(() => _mainWindow?.SetMinimized(true));
-                break;
-
-            case "window.toggleMaximize":
-                RunOnMainWindow(ToggleMaximize);
-                break;
-
-            case "window.close":
-                RunOnMainWindow(() => _mainWindow?.Close());
-                break;
-
-            case "window.drag":
-                RunOnMainWindow(() =>
-                    Try.Run(() => _mainWindow?.StartDragging())
-                        .OnFailure(ex => Log.Warning(ex, "Could not start a drag")));
-                break;
-
-            case "app.pull":
-                return Task.FromResult<NativeResponse?>(Pull(context));
-
-            case "window.resize":
-                RunOnMainWindow(() =>
-                {
-                    var direction = context.Payload<WindowResizeRequest>()?.Direction ?? "";
-
-                    Try.Run(() => _mainWindow?.StartResizing(direction))
-                        .OnFailure(ex => Log.Warning(ex, "Could not start a resize for {Direction}", direction));
-                });
-                break;
-        }
-
-        return Task.FromResult<NativeResponse?>(null);
-    }
-
-    /// <summary>
-    ///     Answers a ping with the body of the event that triggered it: a release build pushes only the
-    ///     type, so this is how the page learns what changed. The body is the same serialization a
-    ///     debug build would have handed over with the event.
-    /// </summary>
-    private NativeResponse Pull(NativeContext context)
-    {
-        if (context.Payload<EventPullRequest>()?.Type is not { Length: > 0 } type)
-            return context.Fail("app.pull.result", "An event type is required.");
-
-        object? data;
-        lock (_gate)
-            _latest.TryGetValue(type, out data);
-
-        JsonElement? payload = null;
-
-        if (data is not null)
-        {
-            var result = Try.Run(() =>
-                JsonSerializer.SerializeToElement(data, AppJsonContext.Default.GetTypeInfo(data.GetType())!));
-
-            if (result.TryGet(out var element))
-                payload = element;
-            else if (result.Exception is { } exception)
-                Constants.Logger.Warning(exception, "Could not serialize the pulled body of {Type}", type);
-        }
-
-        return context.Reply("app.pull.result", new AppEventPayload(type, payload));
-    }
-
-    private void NotifyWindowState(bool maximized) =>
-        NotifyMainWindow("window.state", new WindowStatePayload(maximized));
-
-    private void ToggleMaximize()
-    {
-        if (_mainWindow is not { } window)
-            return;
-
-        _maximized = !_maximized;
-        window.SetMaximized(_maximized);
-        NotifyWindowState(_maximized);
-    }
-
     public void Exit()
     {
         _allowClose = true;
         _pageSuspension?.Dispose();
         _webViewRecovery?.Dispose();
+        WebViewEvents.Detach();
         RunOnMainWindow(() => _mainWindow?.Close());
     }
 
@@ -501,7 +332,4 @@ internal partial class WindowManager
         if (OperatingSystem.IsLinux() && !LinuxGtk.Hide(window.WindowHandle))
             window.SetMinimized(true);
     }
-
-    /// <summary>One event payload waiting for a page that is still starting.</summary>
-    private sealed record PendingEvent(string Type, object? Data);
 }
