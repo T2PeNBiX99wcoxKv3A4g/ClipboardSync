@@ -193,11 +193,20 @@ internal partial class SyncService
         if (!_settings.Current.SyncEnabled || !_settings.Current.SyncImages)
             return;
 
-        if (png.Length == 0 || png.Length > ClipboardLimits.MaxImageBytes)
+        if (png.Length == 0)
             return;
 
+        if (png.Length > ClipboardLimits.MaxImageBytes)
+        {
+            Log.Warning("A clipboard image ({Size}) is larger than the {Limit} MB limit and was skipped",
+                FormatSize(png.Length), ClipboardLimits.MaxImageBytes / (1024 * 1024));
+            return;
+        }
+
         _lastImageAt = Environment.TickCount64;
-        _ = Task.Run(() => CaptureImageAsync(png));
+        _ = Task.Run(() => CaptureImageAsync(png)).ContinueWith(task =>
+                Log.Warning(task.Exception, "Failed to capture a clipboard image"),
+            TaskContinuationOptions.OnlyOnFaulted);
     }
 
     private async Task CaptureImageAsync(byte[] png)
@@ -858,7 +867,23 @@ internal partial class SyncService
             return;
 
         _lastImageAt = Environment.TickCount64;
-        _clipboard.WriteImage(png);
+
+        if (_clipboard.WriteImage(png))
+            return;
+
+        // The local image watcher may still hold the clipboard busy for a moment; retry off the
+        // session thread so a received image is not silently left out of the clipboard.
+        _ = Task.Run(async () =>
+        {
+            for (var attempt = 0; attempt < 5; attempt++)
+            {
+                await Task.Delay(300);
+                if (_clipboard.WriteImage(png))
+                    return;
+            }
+
+            Log.Warning("Could not write the received image to the clipboard after retries");
+        });
     }
 
     private async Task ApplyRemoteFilesAsync(ClipboardRecord record)

@@ -18,9 +18,22 @@ namespace ClipboardSync.Platform;
 internal partial class WindowsClipboardWatcher : IClipboardWatcher
 {
     private const uint WmDestroy = 0x0002;
+    private const uint WmTimer = 0x0113;
     private const uint GmemMoveable = 0x0002;
-    private const int ReadAttempts = 6;
-    private const int ReadRetryMs = 20;
+    private const int ReadAttempts = 15;
+    private const int ReadRetryMs = 30;
+    private const int ReadGateTimeoutMs = 1_000;
+    private static readonly UIntPtr TimerId = new(1);
+    private static readonly uint[] RetryDelays = [50, 100, 200, 400, 800, 800, 800, 800, 800, 800];
+
+    private enum ReadStatus
+    {
+        Success,
+        Retry,
+        Skipped
+    }
+
+    private readonly record struct ClipboardRead(ReadStatus Status, string? Text, byte[]? Png, string[]? Files);
 
     private readonly string _className = $"ClipboardSync.Clipboard.{Guid.NewGuid():N}";
     private readonly SemaphoreSlim _clipboardGate = new(1, 1);
@@ -30,6 +43,7 @@ internal partial class WindowsClipboardWatcher : IClipboardWatcher
     private string? _lastImageHash;
     private string? _lastText;
     private bool _listening;
+    private int _retryAttempt;
 
     private Thread? _thread;
     private NativeMethods.WndProcDelegate? _wndProc;
@@ -44,12 +58,21 @@ internal partial class WindowsClipboardWatcher : IClipboardWatcher
     {
         EnsureThread();
 
-        if (_listening || !_ready.Wait(TimeSpan.FromSeconds(2)))
+        if (_listening)
             return;
 
+        if (!_ready.Wait(TimeSpan.FromSeconds(2)) || _hwnd == IntPtr.Zero)
+        {
+            Log.Warning("The clipboard listener window could not be created");
+            return;
+        }
+
+        _retryAttempt = 0;
         _listening = NativeMethods.AddClipboardFormatListener(_hwnd);
         if (_listening)
             Log.Information("Watching the Windows clipboard");
+        else
+            Log.Warning("Could not register the clipboard listener");
     }
 
     public void Stop()
@@ -58,21 +81,42 @@ internal partial class WindowsClipboardWatcher : IClipboardWatcher
             return;
 
         _listening = false;
+        _retryAttempt = 0;
+        _lastFiles = null;
+        _lastImageHash = null;
+        _lastText = null;
 
         if (_hwnd != IntPtr.Zero)
+        {
+            KillTimer(_hwnd, TimerId);
             NativeMethods.RemoveClipboardFormatListener(_hwnd);
+        }
     }
 
     public void Dispose() => Stop();
 
     public string? ReadText()
     {
-        for (var attempt = 0; attempt < ReadAttempts; attempt++)
+        if (_clipboardGate.Wait(ReadGateTimeoutMs))
         {
-            if (TryReadText(out var text))
-                return text;
-
-            Thread.Sleep(ReadRetryMs);
+            try
+            {
+                if (NativeMethods.OpenClipboard(IntPtr.Zero))
+                {
+                    try
+                    {
+                        return ReadTextCore();
+                    }
+                    finally
+                    {
+                        NativeMethods.CloseClipboard();
+                    }
+                }
+            }
+            finally
+            {
+                _clipboardGate.Release();
+            }
         }
 
         Log.Debug("The clipboard stayed locked; skipping this change");
@@ -93,6 +137,8 @@ internal partial class WindowsClipboardWatcher : IClipboardWatcher
                     if (TryWriteText(text))
                     {
                         _lastText = text;
+                        _lastImageHash = null;
+                        _lastFiles = null;
                         return true;
                     }
                 }
@@ -131,6 +177,7 @@ internal partial class WindowsClipboardWatcher : IClipboardWatcher
                     {
                         _lastImageHash = Convert.ToHexString(SHA256.HashData(png));
                         _lastText = null;
+                        _lastFiles = null;
                         return true;
                     }
                 }
@@ -238,10 +285,18 @@ internal partial class WindowsClipboardWatcher : IClipboardWatcher
         switch (msg)
         {
             case NativeMethods.WmClipboardUpdate:
+                KillTimer(hWnd, TimerId);
+                _retryAttempt = 0;
+                Publish();
+                return IntPtr.Zero;
+
+            case WmTimer:
+                KillTimer(hWnd, TimerId);
                 Publish();
                 return IntPtr.Zero;
 
             case WmDestroy:
+                KillTimer(hWnd, TimerId);
                 NativeMethods.PostQuitMessage(0);
                 return IntPtr.Zero;
         }
@@ -251,65 +306,145 @@ internal partial class WindowsClipboardWatcher : IClipboardWatcher
 
     private void Publish()
     {
-        // Our own writes put a value on the clipboard too; that must not echo into the session.
-        if (IsOwnedByThisProcess())
-            return;
+        var read = ReadClipboard();
 
-        byte[]? png = null;
-        string? text = null;
-        string[]? files = null;
-
-        if (!_clipboardGate.Wait(1_000))
-            return;
-
-        try
+        if (read.Status == ReadStatus.Retry)
         {
-            if (HasFileFormat())
-                TryReadFiles(out files);
-            else if (HasImageFormat())
-                TryReadImagePng(out png);
-            else
-                text = ReadText();
-        }
-        finally
-        {
-            _clipboardGate.Release();
+            ScheduleRetry();
+            return;
         }
 
-        if (files is { Length: > 0 })
+        _retryAttempt = 0;
+
+        if (read.Status != ReadStatus.Success)
+            return;
+
+        if (read.Files is { Length: > 0 } files)
         {
             var signature = string.Join('\n', files);
-            if (signature == _lastFiles)
-                return;
-
+            var changed = signature != _lastFiles;
             _lastFiles = signature;
             _lastImageHash = null;
             _lastText = null;
+
+            if (!changed)
+                return;
+
             Try.Run(() => FilesCopied?.Invoke(files))
                 .OnFailure(ex => Log.Warning(ex, "Clipboard file handler failed"));
             return;
         }
 
-        if (png is not null)
+        if (read.Png is { Length: > 0 } png)
         {
             var hash = Convert.ToHexString(SHA256.HashData(png));
-            if (hash == _lastImageHash)
-                return;
-
+            var changed = hash != _lastImageHash;
             _lastImageHash = hash;
             _lastFiles = null;
             _lastText = null;
+
+            if (!changed)
+                return;
+
             Try.Run(() => ImageCopied?.Invoke(png))
                 .OnFailure(ex => Log.Warning(ex, "Clipboard image handler failed"));
             return;
         }
 
-        if (string.IsNullOrEmpty(text) || text == _lastText)
+        if (string.IsNullOrEmpty(read.Text))
+        {
+            // The clipboard was cleared or holds an unsupported format; forget what was there
+            // before so the next copy of the same content is not mistaken for an unchanged one.
+            _lastText = null;
+            _lastFiles = null;
+            _lastImageHash = null;
+            return;
+        }
+
+        var textChanged = read.Text != _lastText;
+        _lastText = read.Text;
+        _lastFiles = null;
+        _lastImageHash = null;
+
+        if (!textChanged)
             return;
 
-        _lastText = text;
-        _lastFiles = null;
-        Try.Run(() => TextCopied?.Invoke(text)).OnFailure(ex => Log.Warning(ex, "Clipboard handler failed"));
+        Try.Run(() => TextCopied?.Invoke(read.Text))
+            .OnFailure(ex => Log.Warning(ex, "Clipboard handler failed"));
+    }
+
+    /// <summary>
+    ///     Reads the clipboard while retrying the brief moment another process still holds it open.
+    ///     The image conversion also happens under this gate, so a failed read is never mistaken for
+    ///     an empty image.
+    /// </summary>
+    private ClipboardRead ReadClipboard()
+    {
+        if (IsOwnedByThisProcess())
+            return new(ReadStatus.Skipped, null, null, null);
+
+        if (!_clipboardGate.Wait(ReadGateTimeoutMs))
+            return new(ReadStatus.Retry, null, null, null);
+
+        try
+        {
+            return ReadClipboardCore();
+        }
+        finally
+        {
+            _clipboardGate.Release();
+        }
+    }
+
+    /// <summary>Schedules another read on the listener's message loop without blocking it.</summary>
+    private void ScheduleRetry()
+    {
+        if (_hwnd == IntPtr.Zero || _retryAttempt >= RetryDelays.Length)
+        {
+            Log.Debug("The clipboard stayed locked or unreadable; skipping this change");
+            _retryAttempt = 0;
+            return;
+        }
+
+        var delay = RetryDelays[_retryAttempt++];
+        if (SetTimer(_hwnd, TimerId, delay, IntPtr.Zero) == UIntPtr.Zero)
+        {
+            Log.Debug("Could not schedule a clipboard read retry");
+            _retryAttempt = 0;
+        }
+    }
+
+    private static ClipboardRead ReadClipboardCore()
+    {
+        if (!NativeMethods.OpenClipboard(IntPtr.Zero))
+            return new(ReadStatus.Retry, null, null, null);
+
+        try
+        {
+            var hadFiles = HasFileFormat();
+            if (hadFiles && TryReadFiles(out var files))
+                return new(ReadStatus.Success, null, null, files);
+
+            if (HasImageFormat())
+            {
+                if (TryReadImagePng(out var png) && png.Length > 0)
+                    return new(ReadStatus.Success, null, png, null);
+
+                return new(ReadStatus.Retry, null, null, null);
+            }
+
+            var text = ReadTextCore();
+            if (!string.IsNullOrEmpty(text))
+                return new(ReadStatus.Success, text, null, null);
+
+            return hadFiles
+                ? new(ReadStatus.Retry, null, null, null)
+                : new(ReadStatus.Success, null, null, null);
+        }
+        finally
+        {
+            NativeMethods.CloseClipboard();
+        }
     }
 
     private static bool IsOwnedByThisProcess()
@@ -326,39 +461,29 @@ internal partial class WindowsClipboardWatcher : IClipboardWatcher
     {
         files = [];
 
-        if (!NativeMethods.OpenClipboard(IntPtr.Zero))
+        var handle = NativeMethods.GetClipboardData(15);
+        if (handle == IntPtr.Zero)
             return false;
 
-        try
+        var count = DragQueryFile(handle, uint.MaxValue, null, 0);
+        if (count is 0 or > 10_000)
+            return false;
+
+        var paths = new List<string>((int)count);
+
+        for (uint index = 0; index < count; index++)
         {
-            var handle = NativeMethods.GetClipboardData(15);
-            if (handle == IntPtr.Zero)
-                return false;
+            var length = (int)DragQueryFile(handle, index, null, 0);
+            if (length <= 0)
+                continue;
 
-            var count = DragQueryFile(handle, uint.MaxValue, null, 0);
-            if (count is 0 or > 10_000)
-                return false;
-
-            var paths = new List<string>((int)count);
-
-            for (uint index = 0; index < count; index++)
-            {
-                var length = (int)DragQueryFile(handle, index, null, 0);
-                if (length <= 0)
-                    continue;
-
-                var builder = new StringBuilder(length + 1);
-                if (DragQueryFile(handle, index, builder, (uint)builder.Capacity) > 0)
-                    paths.Add(builder.ToString());
-            }
-
-            files = [.. paths.Where(path => File.Exists(path) || Directory.Exists(path))];
-            return files.Length > 0;
+            var builder = new StringBuilder(length + 1);
+            if (DragQueryFile(handle, index, builder, (uint)builder.Capacity) > 0)
+                paths.Add(builder.ToString());
         }
-        finally
-        {
-            NativeMethods.CloseClipboard();
-        }
+
+        files = [.. paths.Where(path => File.Exists(path) || Directory.Exists(path))];
+        return files.Length > 0;
     }
 
     private static bool HasImageFormat()
@@ -373,18 +498,10 @@ internal partial class WindowsClipboardWatcher : IClipboardWatcher
     private static bool TryReadImagePng(out byte[] png)
     {
         png = [];
-
-        if (!NativeMethods.OpenClipboard(IntPtr.Zero))
-            return false;
-
-        try
-        {
-            return TryReadPng(out png) || TryReadBitmap(out png) || TryReadDib(out png);
-        }
-        finally
-        {
-            NativeMethods.CloseClipboard();
-        }
+        return TryReadPng(out png) ||
+               TryReadDib(8, out png) ||
+               TryReadDib(17, out png) ||
+               TryReadBitmap(out png);
     }
 
     private static bool TryReadPng(out byte[] png)
@@ -442,15 +559,16 @@ internal partial class WindowsClipboardWatcher : IClipboardWatcher
         }
         catch (Exception)
         {
+            png = [];
             return false;
         }
     }
 
-    private static bool TryReadDib(out byte[] png)
+    private static bool TryReadDib(uint format, out byte[] png)
     {
         png = [];
 
-        var handle = NativeMethods.GetClipboardData(8);
+        var handle = NativeMethods.GetClipboardData(format);
         if (handle == IntPtr.Zero)
             return false;
 
@@ -468,12 +586,19 @@ internal partial class WindowsClipboardWatcher : IClipboardWatcher
             Marshal.Copy(pointer, dib, 0, dib.Length);
 
             var headerSize = BitConverter.ToUInt32(dib, 0);
+            if (headerSize < 40 || headerSize > dib.Length - 4)
+                return false;
+
             var bitCount = BitConverter.ToUInt16(dib, 14);
             var colorsUsed = BitConverter.ToUInt32(dib, 32);
-            var palette = bitCount <= 8
-                ? (int)(colorsUsed == 0 ? 1u << bitCount : colorsUsed) * 4
+            long palette = bitCount <= 8
+                ? (long)(colorsUsed == 0 ? 1u << bitCount : colorsUsed) * 4
                 : 0;
-            var offset = 14 + (int)headerSize + palette;
+            long offsetLong = 14L + headerSize + palette;
+            if (offsetLong > int.MaxValue)
+                return false;
+
+            var offset = (int)offsetLong;
 
             using var stream = new MemoryStream(14 + dib.Length);
             stream.WriteByte((byte)'B');
@@ -492,6 +617,7 @@ internal partial class WindowsClipboardWatcher : IClipboardWatcher
         }
         catch (Exception)
         {
+            png = [];
             return false;
         }
         finally
@@ -647,37 +773,23 @@ internal partial class WindowsClipboardWatcher : IClipboardWatcher
         }
     }
 
-    private static bool TryReadText(out string? text)
+    private static string? ReadTextCore()
     {
-        text = null;
+        var handle = NativeMethods.GetClipboardData(NativeMethods.CfUnicodeText);
+        if (handle == IntPtr.Zero)
+            return null;
 
-        if (!NativeMethods.OpenClipboard(IntPtr.Zero))
-            return false;
+        var pointer = NativeMethods.GlobalLock(handle);
+        if (pointer == IntPtr.Zero)
+            return null;
 
         try
         {
-            var handle = NativeMethods.GetClipboardData(NativeMethods.CfUnicodeText);
-            if (handle == IntPtr.Zero)
-                return true;
-
-            var pointer = NativeMethods.GlobalLock(handle);
-            if (pointer == IntPtr.Zero)
-                return true;
-
-            try
-            {
-                text = Marshal.PtrToStringUni(pointer);
-            }
-            finally
-            {
-                NativeMethods.GlobalUnlock(handle);
-            }
-
-            return true;
+            return Marshal.PtrToStringUni(pointer);
         }
         finally
         {
-            NativeMethods.CloseClipboard();
+            NativeMethods.GlobalUnlock(handle);
         }
     }
 
@@ -733,6 +845,12 @@ internal partial class WindowsClipboardWatcher : IClipboardWatcher
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool EmptyClipboard();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern UIntPtr SetTimer(IntPtr hWnd, UIntPtr nIDEvent, uint uElapse, IntPtr lpTimerFunc);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool KillTimer(IntPtr hWnd, UIntPtr uIDEvent);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern IntPtr SetClipboardData(uint format, IntPtr memory);

@@ -16,7 +16,9 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
 {
     private const byte Separator = 0x01;
     private const int MaxValueLength = 1024 * 1024;
-    private static readonly TimeSpan ImageReadTimeout = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan ImageReadTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan ImagePollTimeout = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan ImagePollInterval = TimeSpan.FromMilliseconds(1_500);
 
     /// <summary>Image formats worth asking for, best first; anything else offered is still read.</summary>
@@ -47,6 +49,7 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
     private Process? _process;
     private bool _started;
     private string? _unconvertedImage;
+    private long _generation;
 
     public event Action<string>? TextCopied;
 
@@ -60,6 +63,7 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
             return;
 
         _started = true;
+        Interlocked.Increment(ref _generation);
         _imageBaselineSet = false;
         _imageTooLarge = false;
         _unconvertedImage = null;
@@ -83,6 +87,7 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
 
     public void Stop()
     {
+        Interlocked.Increment(ref _generation);
         _cancellation?.Cancel();
         _imageCancellation?.Cancel();
         _fileCancellation?.Cancel();
@@ -102,11 +107,8 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
         _unconvertedImage = null;
         _fileBaselineSet = false;
         _started = false;
-        _cancellation?.Dispose();
         _cancellation = null;
-        _imageCancellation?.Dispose();
         _imageCancellation = null;
-        _fileCancellation?.Dispose();
         _fileCancellation = null;
 
         LinuxGtk.StopWatchingClipboard();
@@ -135,7 +137,12 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
             });
 
             if (written)
+            {
                 _lastText = text;
+                _lastImageHash = null;
+                _lastFiles = null;
+                Interlocked.Increment(ref _generation);
+            }
             else
                 Log.Warning("Could not write the clipboard text");
 
@@ -164,7 +171,12 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
             });
 
             if (written)
+            {
                 _lastImageHash = Convert.ToHexString(SHA256.HashData(png));
+                _lastText = null;
+                _lastFiles = null;
+                Interlocked.Increment(ref _generation);
+            }
             else
                 Log.Warning("Could not write the clipboard image");
 
@@ -198,6 +210,7 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
                 _lastFiles = string.Join('\n', valid);
                 _lastImageHash = null;
                 _lastText = null;
+                Interlocked.Increment(ref _generation);
             }
             else
                 Log.Warning("Could not write the clipboard file list");
@@ -241,18 +254,25 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
 
     private async Task PollImageAsync(CancellationToken token)
     {
+        var generation = Volatile.Read(ref _generation);
         byte[]? png;
         bool tooLarge;
 
         await _clipboardGate.WaitAsync(token);
         try
         {
-            (png, tooLarge) = await ReadImageAsync(token);
+            using var poll = CancellationTokenSource.CreateLinkedTokenSource(token);
+            poll.CancelAfter(ImagePollTimeout);
+            (png, tooLarge) = await ReadImageAsync(poll.Token);
         }
         finally
         {
             _clipboardGate.Release();
         }
+
+        // A write, stop or restart happened while this poll was reading; the snapshot is stale.
+        if (generation != Volatile.Read(ref _generation))
+            return;
 
         if (tooLarge)
         {
@@ -279,13 +299,19 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
         }
 
         if (png is not { Length: > 0 })
+        {
+            _lastImageHash = null;
             return;
+        }
 
         var hash = HashImage(png);
         if (hash == _lastImageHash)
             return;
 
         _lastImageHash = hash;
+        _lastText = null;
+        _lastFiles = null;
+        Interlocked.Increment(ref _generation);
         Try.Run(() => ImageCopied?.Invoke(png))
             .OnFailure(ex => Log.Warning(ex, "Clipboard image handler failed"));
     }
@@ -295,30 +321,38 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
     private async Task FileLoopAsync(CancellationToken token)
     {
         while (!token.IsCancellationRequested)
+        {
             try
             {
+                var generation = Volatile.Read(ref _generation);
                 var files = ReadFilesWithCommand();
-
-                if (files is { Length: > 0 })
+                if (generation != Volatile.Read(ref _generation))
                 {
-                    var signature = string.Join('\n', files);
-
-                    if (!_fileBaselineSet)
-                    {
-                        _fileBaselineSet = true;
-                        _lastFiles = signature;
-                    }
-                    else if (signature != _lastFiles)
-                    {
-                        _lastFiles = signature;
-                        _lastText = null;
-                        _lastImageHash = null;
-                        Try.Run(() => FilesCopied?.Invoke(files))
-                            .OnFailure(ex => Log.Warning(ex, "Clipboard file handler failed"));
-                    }
+                    goto Delay;
                 }
 
-                await Task.Delay(TimeSpan.FromMilliseconds(1_500), token);
+                var signature = files is { Length: > 0 } ? string.Join('\n', files) : null;
+
+                if (!_fileBaselineSet)
+                {
+                    _fileBaselineSet = true;
+                    _lastFiles = signature;
+                }
+                else if (signature is not null && signature != _lastFiles)
+                {
+                    _lastFiles = signature;
+                    _lastText = null;
+                    _lastImageHash = null;
+                    Interlocked.Increment(ref _generation);
+                    Try.Run(() => FilesCopied?.Invoke(files!))
+                        .OnFailure(ex => Log.Warning(ex, "Clipboard file handler failed"));
+                }
+                else
+                {
+                    // Keep the baseline in step with an empty clipboard too, so the same files
+                    // copied again after text or image are reported as a new change.
+                    _lastFiles = signature;
+                }
             }
             catch (OperationCanceledException)
             {
@@ -326,9 +360,20 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
             }
             catch (Exception ex)
             {
-                Log.Debug(ex, "The clipboard file watcher stopped");
+                // One bad read must not stop watching files for the rest of the session.
+                Log.Warning(ex, "The clipboard file watcher could not read the clipboard");
+            }
+
+        Delay:
+            try
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(1_500), token);
+            }
+            catch (OperationCanceledException)
+            {
                 break;
             }
+        }
     }
 
     private bool TryWatchWithKlipper()
@@ -532,8 +577,13 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
             OnTextCopied(Encoding.UTF8.GetString(value.ToArray()));
     }
 
-    private void OnTextCopied(string text) =>
+    private void OnTextCopied(string text)
+    {
+        _lastImageHash = null;
+        _lastFiles = null;
+        Interlocked.Increment(ref _generation);
         Try.Run(() => TextCopied?.Invoke(text)).OnFailure(ex => Log.Warning(ex, "Clipboard handler failed"));
+    }
 
     private static ProcessStartInfo Command(string command, params string[] arguments)
     {
@@ -542,7 +592,10 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
-            CreateNoWindow = true
+            CreateNoWindow = true,
+            StandardInputEncoding = new UTF8Encoding(false),
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8
         };
 
         foreach (var argument in arguments)
@@ -777,14 +830,34 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
 
     private static string? Run(string command, string[] arguments)
     {
-        var process = Try.Run(() => Process.Start(Command(command, arguments))).GetOrNull();
+        var startInfo = Command(command, arguments);
+        var process = Try.Run(() => Process.Start(startInfo)).GetOrNull();
         if (process is null)
             return null;
 
         using (process)
         {
-            var output = process.StandardOutput.ReadToEnd();
-            return process.WaitForExit(2000) && process.ExitCode == 0 ? output : null;
+            try
+            {
+                // Drain both pipes concurrently: waiting for exit first can deadlock on a full stderr.
+                var output = process.StandardOutput.ReadToEndAsync();
+                var error = process.StandardError.ReadToEndAsync();
+
+                if (!process.WaitForExit((int)CommandTimeout.TotalMilliseconds))
+                {
+                    Try.Run(() => process.Kill(true)).OnFailure(_ => { });
+                    return null;
+                }
+
+                var text = output.GetAwaiter().GetResult();
+                _ = error.GetAwaiter().GetResult();
+                return process.ExitCode == 0 ? text : null;
+            }
+            catch (Exception)
+            {
+                Try.Run(() => process.Kill(true)).OnFailure(_ => { });
+                return null;
+            }
         }
     }
 
@@ -798,16 +871,28 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
             return false;
 
         using (process)
+        {
             try
             {
+                var error = process.StandardError.ReadToEndAsync();
                 process.StandardInput.Write(input);
                 process.StandardInput.Close();
-                return process.WaitForExit(2000) && process.ExitCode == 0;
+
+                if (!process.WaitForExit((int)CommandTimeout.TotalMilliseconds))
+                {
+                    Try.Run(() => process.Kill(true)).OnFailure(_ => { });
+                    return false;
+                }
+
+                _ = error.GetAwaiter().GetResult();
+                return process.ExitCode == 0;
             }
             catch (Exception)
             {
+                Try.Run(() => process.Kill(true)).OnFailure(_ => { });
                 return false;
             }
+        }
     }
 
     /// <summary>
@@ -826,12 +911,12 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
         if (process is null)
             return (null, false);
 
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(ImageReadTimeout);
-
         using (process)
             try
             {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+                timeout.CancelAfter(ImageReadTimeout);
+
                 if (input is not null)
                 {
                     await process.StandardInput.BaseStream.WriteAsync(input, timeout.Token);
@@ -877,16 +962,27 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
             return false;
 
         using (process)
+        {
             try
             {
+                var error = process.StandardError.ReadToEndAsync();
                 process.StandardInput.BaseStream.Write(input, 0, input.Length);
                 process.StandardInput.Close();
-                process.WaitForExit(3000);
-                return !process.HasExited || process.ExitCode == 0;
+
+                if (!process.WaitForExit((int)CommandTimeout.TotalMilliseconds))
+                {
+                    Try.Run(() => process.Kill(true)).OnFailure(_ => { });
+                    return false;
+                }
+
+                _ = error.GetAwaiter().GetResult();
+                return process.ExitCode == 0;
             }
             catch (Exception)
             {
+                Try.Run(() => process.Kill(true)).OnFailure(_ => { });
                 return false;
             }
+        }
     }
 }
