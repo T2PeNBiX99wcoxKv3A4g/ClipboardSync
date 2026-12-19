@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.18.9](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.18.8..v0.18.9) - 2026-12-19
+
+### 🐛 Bug Fixes
+
+- *(clipboard)* Retry transient reads and support DIBV5 images - ([0fd797c](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/0fd797c0f2bd018873ad0ee0fb1bae356b5da9df))
+- *(site)* Seed the version badge from the release version file - ([d3b56a1](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/d3b56a1f0a083ff388521326813b78b89b684083))
+
+### 🚜 Refactor
+
+- Reuse shared WebViewEvents, tray and data helpers - ([55e54c6](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/55e54c69dcf9e2e73d1dfb5e9b26666f4af09fe2))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(dependabot)* Align the auto-merge caller with the shared definition - ([09f0780](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/09f0780264f15d012382d14260f5bdec42fa2797))
+- *(ui)* Use shared generate-code prebuild script - ([78d10a3](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/78d10a31ab35554c9a80c3a85bfc40febfe049fe))
+- Update Photino packages and adopt shared framework APIs - ([47a4818](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/47a481876d22621dc8fc5e078c5838743be9fd4e))
+- Keep workflow-only pushes out of the release trigger - ([ba69b9d](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/ba69b9de8a318716cf813465854c01b5f79a4ec9))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([1f789a7](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/1f789a7b805fb8f98492ee29924075b08fa53705))
+
+
 ## [0.18.8](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.18.7..v0.18.8) - 2026-12-14
 
 ### 🐛 Bug Fixes
