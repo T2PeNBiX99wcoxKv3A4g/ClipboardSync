@@ -20,6 +20,8 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
     private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan ImagePollTimeout = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan ImagePollInterval = TimeSpan.FromMilliseconds(1_500);
+    private static readonly TimeSpan EchoWindow = TimeSpan.FromSeconds(5);
+    private const int MaxRecentWrites = 64;
 
     /// <summary>Image formats worth asking for, best first; anything else offered is still read.</summary>
     private static readonly string[] PreferredImageTypes =
@@ -37,7 +39,14 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
     ];
 
     private readonly SemaphoreSlim _clipboardGate = new(1, 1);
+    private readonly Dictionary<string, long> _recentFiles = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, long> _recentImages = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, long> _recentTexts = new(StringComparer.Ordinal);
+    private readonly Lock _stateGate = new();
     private CancellationTokenSource? _cancellation;
+    private string? _expectedFiles;
+    private string? _expectedImageHash;
+    private string? _expectedText;
     private bool _fileBaselineSet;
     private CancellationTokenSource? _fileCancellation;
     private bool _imageBaselineSet;
@@ -63,11 +72,23 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
             return;
 
         _started = true;
-        Interlocked.Increment(ref _generation);
-        _imageBaselineSet = false;
-        _imageTooLarge = false;
-        _unconvertedImage = null;
-        _fileBaselineSet = false;
+        lock (_stateGate)
+        {
+            Interlocked.Increment(ref _generation);
+            _expectedFiles = null;
+            _expectedImageHash = null;
+            _expectedText = null;
+            _recentFiles.Clear();
+            _recentImages.Clear();
+            _recentTexts.Clear();
+            _imageBaselineSet = false;
+            _imageTooLarge = false;
+            _unconvertedImage = null;
+            _fileBaselineSet = false;
+            _lastFiles = null;
+            _lastImageHash = null;
+            _lastText = null;
+        }
         _imageCancellation = new();
         _fileCancellation = new();
         _ = Task.Run(() => ImageLoopAsync(_imageCancellation.Token));
@@ -87,7 +108,16 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
 
     public void Stop()
     {
-        Interlocked.Increment(ref _generation);
+        lock (_stateGate)
+        {
+            Interlocked.Increment(ref _generation);
+            _expectedFiles = null;
+            _expectedImageHash = null;
+            _expectedText = null;
+            _recentFiles.Clear();
+            _recentImages.Clear();
+            _recentTexts.Clear();
+        }
         _cancellation?.Cancel();
         _imageCancellation?.Cancel();
         _fileCancellation?.Cancel();
@@ -99,13 +129,16 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
         }).OnFailure(ex => Log.Debug(ex, "Failed to stop the clipboard watcher"));
 
         _process = null;
-        _lastText = null;
-        _lastImageHash = null;
-        _lastFiles = null;
-        _imageBaselineSet = false;
-        _imageTooLarge = false;
-        _unconvertedImage = null;
-        _fileBaselineSet = false;
+        lock (_stateGate)
+        {
+            _lastText = null;
+            _lastImageHash = null;
+            _lastFiles = null;
+            _imageBaselineSet = false;
+            _imageTooLarge = false;
+            _unconvertedImage = null;
+            _fileBaselineSet = false;
+        }
         _started = false;
         _cancellation = null;
         _imageCancellation = null;
@@ -130,26 +163,42 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
 
         try
         {
+            lock (_stateGate)
+                _expectedText = text;
+
             var written = Try.Run(() => WriteWithCommand(text)).GetOrElse(ex =>
             {
                 Log.Debug(ex, "Could not write the clipboard");
                 return false;
             });
 
-            if (written)
+            lock (_stateGate)
             {
-                _lastText = text;
-                _lastImageHash = null;
-                _lastFiles = null;
-                Interlocked.Increment(ref _generation);
+                if (written)
+                {
+                    _lastText = text;
+                    _lastImageHash = null;
+                    _lastFiles = null;
+                    Remember(_recentTexts, text);
+                    Interlocked.Increment(ref _generation);
+                }
+                else
+                    Log.Warning("Could not write the clipboard text");
+
+                if (_expectedText == text)
+                    _expectedText = null;
             }
-            else
-                Log.Warning("Could not write the clipboard text");
 
             return written;
         }
         finally
         {
+            lock (_stateGate)
+            {
+                if (_expectedText == text)
+                    _expectedText = null;
+            }
+
             _clipboardGate.Release();
         }
     }
@@ -164,21 +213,32 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
 
         try
         {
+            var hash = HashImage(png);
+            lock (_stateGate)
+                _expectedImageHash = hash;
+
             var written = Try.Run(() => WriteImageWithCommand(png)).GetOrElse(ex =>
             {
                 Log.Debug(ex, "Could not write the clipboard image");
                 return false;
             });
 
-            if (written)
+            lock (_stateGate)
             {
-                _lastImageHash = Convert.ToHexString(SHA256.HashData(png));
-                _lastText = null;
-                _lastFiles = null;
-                Interlocked.Increment(ref _generation);
+                if (written)
+                {
+                    _lastImageHash = hash;
+                    _lastText = null;
+                    _lastFiles = null;
+                    Remember(_recentImages, hash);
+                    Interlocked.Increment(ref _generation);
+                }
+                else
+                    Log.Warning("Could not write the clipboard image");
+
+                if (_expectedImageHash == hash)
+                    _expectedImageHash = null;
             }
-            else
-                Log.Warning("Could not write the clipboard image");
 
             return written;
         }
@@ -199,21 +259,32 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
             if (valid.Length == 0)
                 return false;
 
+            var signature = FileSignature(valid);
+            lock (_stateGate)
+                _expectedFiles = signature;
+
             var written = Try.Run(() => WriteFilesWithCommand(valid)).GetOrElse(ex =>
             {
                 Log.Debug(ex, "Could not write the clipboard file list");
                 return false;
             });
 
-            if (written)
+            lock (_stateGate)
             {
-                _lastFiles = string.Join('\n', valid);
-                _lastImageHash = null;
-                _lastText = null;
-                Interlocked.Increment(ref _generation);
+                if (written)
+                {
+                    _lastFiles = signature;
+                    _lastImageHash = null;
+                    _lastText = null;
+                    Remember(_recentFiles, signature);
+                    Interlocked.Increment(ref _generation);
+                }
+                else
+                    Log.Warning("Could not write the clipboard file list");
+
+                if (_expectedFiles == signature)
+                    _expectedFiles = null;
             }
-            else
-                Log.Warning("Could not write the clipboard file list");
 
             return written;
         }
@@ -221,6 +292,39 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
         {
             _clipboardGate.Release();
         }
+    }
+
+    private static string FileSignature(IEnumerable<string> paths) =>
+        string.Join('\n', paths.Select(NormalizePath));
+
+    private static string NormalizePath(string path) =>
+        Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+
+    private void Remember(Dictionary<string, long> recent, string key)
+    {
+        var now = Environment.TickCount64;
+        var expiry = now - (long)EchoWindow.TotalMilliseconds;
+
+        foreach (var stale in recent.Where(entry => entry.Value < expiry).Select(entry => entry.Key).ToArray())
+            recent.Remove(stale);
+
+        recent[key] = now;
+
+        if (recent.Count > MaxRecentWrites)
+        {
+            var oldest = recent.MinBy(entry => entry.Value).Key;
+            recent.Remove(oldest);
+        }
+    }
+
+    private static bool IsRecent(Dictionary<string, long> recent, string key, long now)
+    {
+        var expiry = now - (long)EchoWindow.TotalMilliseconds;
+
+        foreach (var stale in recent.Where(entry => entry.Value < expiry).Select(entry => entry.Key).ToArray())
+            recent.Remove(stale);
+
+        return recent.ContainsKey(key);
     }
 
     private async Task ImageLoopAsync(CancellationToken token)
@@ -270,10 +374,6 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
             _clipboardGate.Release();
         }
 
-        // A write, stop or restart happened while this poll was reading; the snapshot is stale.
-        if (generation != Volatile.Read(ref _generation))
-            return;
-
         if (tooLarge)
         {
             if (!_imageTooLarge)
@@ -288,32 +388,45 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
 
         _imageTooLarge = false;
 
-        // Whatever sits on the clipboard when the app starts is not a new copy, so the first poll
-        // decides the baseline once. An image copied after that is always reported, even when the
-        // clipboard held only text at startup.
-        if (!_imageBaselineSet)
+        var now = Environment.TickCount64;
+        var emit = false;
+        var hash = png is { Length: > 0 } ? HashImage(png) : null;
+
+        lock (_stateGate)
         {
-            _imageBaselineSet = true;
-            _lastImageHash = png is { Length: > 0 } ? HashImage(png) : null;
-            return;
+            // A write, stop or restart happened while this poll was reading; the snapshot is stale.
+            if (generation != Volatile.Read(ref _generation))
+                return;
+
+            // Whatever sits on the clipboard when the app starts is not a new copy, so the first poll
+            // decides the baseline once. An image copied after that is always reported, even when the
+            // clipboard held only text at startup.
+            if (!_imageBaselineSet)
+            {
+                _imageBaselineSet = true;
+                _lastImageHash = hash;
+                return;
+            }
+
+            if (hash is null)
+            {
+                _lastImageHash = null;
+                return;
+            }
+
+            if (hash == _lastImageHash || hash == _expectedImageHash || IsRecent(_recentImages, hash, now))
+                return;
+
+            _lastImageHash = hash;
+            _lastText = null;
+            _lastFiles = null;
+            Interlocked.Increment(ref _generation);
+            emit = true;
         }
 
-        if (png is not { Length: > 0 })
-        {
-            _lastImageHash = null;
-            return;
-        }
-
-        var hash = HashImage(png);
-        if (hash == _lastImageHash)
-            return;
-
-        _lastImageHash = hash;
-        _lastText = null;
-        _lastFiles = null;
-        Interlocked.Increment(ref _generation);
-        Try.Run(() => ImageCopied?.Invoke(png))
-            .OnFailure(ex => Log.Warning(ex, "Clipboard image handler failed"));
+        if (emit)
+            Try.Run(() => ImageCopied?.Invoke(png!))
+                .OnFailure(ex => Log.Warning(ex, "Clipboard image handler failed"));
     }
 
     private static string HashImage(byte[] png) => Convert.ToHexString(SHA256.HashData(png));
@@ -325,34 +438,56 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
             try
             {
                 var generation = Volatile.Read(ref _generation);
-                var files = ReadFilesWithCommand();
-                if (generation != Volatile.Read(ref _generation))
+                string[]? files = null;
+
+                await _clipboardGate.WaitAsync(token);
+                try
                 {
-                    goto Delay;
+                    files = ReadFilesWithCommand();
+                }
+                finally
+                {
+                    _clipboardGate.Release();
                 }
 
-                var signature = files is { Length: > 0 } ? string.Join('\n', files) : null;
+                var signature = files is { Length: > 0 } ? FileSignature(files) : null;
+                var now = Environment.TickCount64;
+                var emit = false;
 
-                if (!_fileBaselineSet)
+                lock (_stateGate)
                 {
-                    _fileBaselineSet = true;
-                    _lastFiles = signature;
+                    if (generation == Volatile.Read(ref _generation))
+                    {
+                        if (!_fileBaselineSet)
+                        {
+                            _fileBaselineSet = true;
+                            _lastFiles = signature;
+                        }
+                        else if (signature is null)
+                        {
+                            // Keep the baseline in step with an empty clipboard too, so the same files
+                            // copied again after text or image are reported as a new change.
+                            _lastFiles = null;
+                        }
+                        else if (signature == _lastFiles || signature == _expectedFiles ||
+                                 IsRecent(_recentFiles, signature, now))
+                        {
+                            _lastFiles = signature;
+                        }
+                        else
+                        {
+                            _lastFiles = signature;
+                            _lastText = null;
+                            _lastImageHash = null;
+                            Interlocked.Increment(ref _generation);
+                            emit = true;
+                        }
+                    }
                 }
-                else if (signature is not null && signature != _lastFiles)
-                {
-                    _lastFiles = signature;
-                    _lastText = null;
-                    _lastImageHash = null;
-                    Interlocked.Increment(ref _generation);
+
+                if (emit)
                     Try.Run(() => FilesCopied?.Invoke(files!))
                         .OnFailure(ex => Log.Warning(ex, "Clipboard file handler failed"));
-                }
-                else
-                {
-                    // Keep the baseline in step with an empty clipboard too, so the same files
-                    // copied again after text or image are reported as a new change.
-                    _lastFiles = signature;
-                }
             }
             catch (OperationCanceledException)
             {
@@ -364,7 +499,6 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
                 Log.Warning(ex, "The clipboard file watcher could not read the clipboard");
             }
 
-        Delay:
             try
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(1_500), token);
@@ -486,11 +620,8 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
 
     private void Report(string? text)
     {
-        if (string.IsNullOrEmpty(text) || text == _lastText || LooksLikeFileList(text))
-            return;
-
-        _lastText = text;
-        OnTextCopied(text);
+        if (!string.IsNullOrEmpty(text) && !LooksLikeFileList(text))
+            OnTextCopied(text);
     }
 
     private static bool LooksLikeFileList(string text) =>
@@ -551,7 +682,9 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
                     var value = buffer[index];
                     if (value == Separator)
                     {
-                        ReportValue(current);
+                        if (current.Count > 0)
+                            Report(Encoding.UTF8.GetString(current.ToArray()));
+
                         current.Clear();
                     }
                     else if (current.Count < MaxValueLength)
@@ -571,18 +704,28 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
         }
     }
 
-    private void ReportValue(List<byte> value)
-    {
-        if (value.Count > 0)
-            OnTextCopied(Encoding.UTF8.GetString(value.ToArray()));
-    }
-
     private void OnTextCopied(string text)
     {
-        _lastImageHash = null;
-        _lastFiles = null;
-        Interlocked.Increment(ref _generation);
-        Try.Run(() => TextCopied?.Invoke(text)).OnFailure(ex => Log.Warning(ex, "Clipboard handler failed"));
+        if (string.IsNullOrEmpty(text) || LooksLikeFileList(text))
+            return;
+
+        var now = Environment.TickCount64;
+        var emit = false;
+
+        lock (_stateGate)
+        {
+            if (text == _expectedText || text == _lastText || IsRecent(_recentTexts, text, now))
+                return;
+
+            _lastText = text;
+            _lastImageHash = null;
+            _lastFiles = null;
+            Interlocked.Increment(ref _generation);
+            emit = true;
+        }
+
+        if (emit)
+            Try.Run(() => TextCopied?.Invoke(text)).OnFailure(ex => Log.Warning(ex, "Clipboard handler failed"));
     }
 
     private static ProcessStartInfo Command(string command, params string[] arguments)
@@ -590,12 +733,12 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
         var startInfo = new ProcessStartInfo(command)
         {
             RedirectStandardOutput = true,
-            RedirectStandardError = true,
+            // stderr stays inherited: a daemonising tool such as wl-copy leaves a child holding
+            // inherited pipe handles open, so draining a redirected stderr pipe would never finish.
+            RedirectStandardError = false,
             UseShellExecute = false,
             CreateNoWindow = true,
-            StandardInputEncoding = new UTF8Encoding(false),
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
+            StandardOutputEncoding = Encoding.UTF8
         };
 
         foreach (var argument in arguments)
@@ -839,9 +982,8 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
         {
             try
             {
-                // Drain both pipes concurrently: waiting for exit first can deadlock on a full stderr.
+                // Drain stdout concurrently: waiting for exit first can deadlock on a full pipe.
                 var output = process.StandardOutput.ReadToEndAsync();
-                var error = process.StandardError.ReadToEndAsync();
 
                 if (!process.WaitForExit((int)CommandTimeout.TotalMilliseconds))
                 {
@@ -849,9 +991,10 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
                     return null;
                 }
 
-                var text = output.GetAwaiter().GetResult();
-                _ = error.GetAwaiter().GetResult();
-                return process.ExitCode == 0 ? text : null;
+                if (!output.Wait(CommandTimeout))
+                    return null;
+
+                return process.ExitCode == 0 ? output.Result : null;
             }
             catch (Exception)
             {
@@ -865,6 +1008,7 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
     {
         var startInfo = Command(command, arguments);
         startInfo.RedirectStandardInput = true;
+        startInfo.StandardInputEncoding = new UTF8Encoding(false);
 
         var process = Try.Run(() => Process.Start(startInfo)).GetOrNull();
         if (process is null)
@@ -874,7 +1018,6 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
         {
             try
             {
-                var error = process.StandardError.ReadToEndAsync();
                 process.StandardInput.Write(input);
                 process.StandardInput.Close();
 
@@ -884,7 +1027,6 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
                     return false;
                 }
 
-                _ = error.GetAwaiter().GetResult();
                 return process.ExitCode == 0;
             }
             catch (Exception)
@@ -965,7 +1107,6 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
         {
             try
             {
-                var error = process.StandardError.ReadToEndAsync();
                 process.StandardInput.BaseStream.Write(input, 0, input.Length);
                 process.StandardInput.Close();
 
@@ -975,7 +1116,6 @@ internal partial class LinuxClipboardWatcher : IClipboardWatcher
                     return false;
                 }
 
-                _ = error.GetAwaiter().GetResult();
                 return process.ExitCode == 0;
             }
             catch (Exception)

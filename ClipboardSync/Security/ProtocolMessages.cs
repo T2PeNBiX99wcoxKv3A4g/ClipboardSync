@@ -49,6 +49,12 @@ internal static class PeerProtocol
     /// <summary>How long a large file transfer may take before the session is abandoned.</summary>
     public static readonly TimeSpan TransferTimeout = TimeSpan.FromHours(12);
 
+    /// <summary>How long a text, image or clear acknowledgement may take after connecting.</summary>
+    public static readonly TimeSpan ResponseTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>How long one file-transfer frame may wait for the other side before giving up.</summary>
+    public static readonly TimeSpan FileIdleTimeout = TimeSpan.FromSeconds(60);
+
     /// <summary>How long a pairing request waits for the local user to confirm it.</summary>
     public static readonly TimeSpan PairTimeout = TimeSpan.FromMinutes(2);
 

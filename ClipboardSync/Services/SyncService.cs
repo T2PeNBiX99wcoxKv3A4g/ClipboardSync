@@ -17,7 +17,7 @@ namespace ClipboardSync.Services;
 [Singleton]
 internal partial class SyncService
 {
-    private static readonly TimeSpan ReplayDelay = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan ReplayDelay = TimeSpan.FromMilliseconds(100);
     private readonly ClipboardService _clipboard = ClipboardService.Instance;
     private readonly DiscoveryService _discovery = DiscoveryService.Instance;
     private readonly DeviceIdentity _identity = DeviceIdentity.Instance;
@@ -27,15 +27,14 @@ internal partial class SyncService
     private readonly PeerServer _server = PeerServer.Instance;
     private readonly SettingsService _settings = SettingsService.Instance;
     private readonly ClipboardStore _store = ClipboardStore.Instance;
-    private readonly SemaphoreSlim _syncGate = new(1, 1);
     private long _lastClearBroadcast;
     private long _lastFileAt;
 
     private string? _lastFileSignature;
     private long _lastImageAt;
     private long _lastProgressPublish;
-    private long _suppressAt;
-    private string? _suppressText;
+    private int _syncRequested;
+    private int _syncRunning;
 
     private SyncService()
     {
@@ -155,12 +154,6 @@ internal partial class SyncService
 
         if (text.Length is 0 or > PeerProtocol.MaxClipboardText)
             return;
-
-        if (_suppressText == text && Environment.TickCount64 - _suppressAt < 5_000)
-        {
-            _suppressText = null;
-            return;
-        }
 
         _ = Task.Run(() => CaptureTextAsync(text));
     }
@@ -330,17 +323,25 @@ internal partial class SyncService
         await Task.WhenAll(peers.Select(peer => DeliverAsync(record, peer)));
     }
 
-    private async Task DeliverAsync(ClipboardRecord record, PairedDevice peer, bool replay = false)
+    private async Task<bool> DeliverAsync(ClipboardRecord record, PairedDevice peer, bool replay = false)
     {
-        if (record.OriginDeviceId == peer.Id || record.DeliveredTo.Contains(peer.Id))
-            return;
+        if (record.OriginDeviceId == peer.Id)
+            return true;
 
         try
         {
-            using var cts = new CancellationTokenSource(PeerProtocol.TransferTimeout);
-            using var session = await PeerClient.ConnectAsync(peer, cts.Token);
+            var latest = await _store.FindAsync(record.Id);
+            if (latest is null || latest.OriginDeviceId == peer.Id || latest.DeliveredTo.Contains(peer.Id))
+                return true;
+
+            record = latest;
+
+            using var connect = new CancellationTokenSource(PeerProtocol.ConnectionTimeout);
+            using var session = await PeerClient.ConnectAsync(peer, connect.Token);
             _presence.MarkOnline(peer.Id);
 
+            using var transfer = new CancellationTokenSource(
+                record.Kind == "file" ? PeerProtocol.TransferTimeout : PeerProtocol.ResponseTimeout);
             string? data = null;
             if (record.Kind == "image")
             {
@@ -348,7 +349,7 @@ internal partial class SyncService
                 if (bytes is null)
                 {
                     await _store.MarkFailedAsync(record.Id, peer.Id);
-                    return;
+                    return true;
                 }
 
                 data = Convert.ToBase64String(bytes);
@@ -361,11 +362,11 @@ internal partial class SyncService
             if (record.Kind == "file" && record.DeliveredTo.Count == 0)
                 _store.SetProgress(record.Id, record.TotalBytes > 0 ? 1 : 0);
 
-            await session.SendJsonAsync(message, AppJsonContext.Default.ClipboardItemMessage, cts.Token);
+            await session.SendJsonAsync(message, AppJsonContext.Default.ClipboardItemMessage, transfer.Token);
 
             var ack = record.Kind == "file"
-                ? await ServeFileRequestsAsync(session, record, cts.Token)
-                : await ReceiveAckAsync(session, cts.Token);
+                ? await ServeFileRequestsAsync(session, record, transfer.Token)
+                : await ReceiveAckAsync(session, transfer.Token);
 
             if (ack is { Ok: true })
             {
@@ -373,13 +374,20 @@ internal partial class SyncService
                 await _store.MarkDeliveredAsync(record.Id, peer.Id);
             }
             else
+            {
+                Log.Warning("The peer {Device} refused item {Id}: {Error}", peer.Name, record.Id,
+                    ack?.Error ?? "no acknowledgement");
                 await _store.MarkFailedAsync(record.Id, peer.Id);
+            }
+
+            return true;
         }
         catch (Exception ex)
         {
-            Log.Debug(ex, "Could not deliver an item to {Device}", peer.Name);
-            _presence.MarkOffline(peer.Id);
+            Log.Warning("Could not deliver an item to {Device}: {Message}", peer.Name, ex.Message);
+            Log.Debug(ex, "Delivery failure details for {Device}", peer.Name);
             await _store.MarkFailedAsync(record.Id, peer.Id);
+            return false;
         }
         finally
         {
@@ -426,7 +434,7 @@ internal partial class SyncService
 
         while (true)
         {
-            var frame = await session.ReceiveAsync(token)
+            var frame = await ReceiveFrameAsync(session, PeerProtocol.FileIdleTimeout, token)
                         ?? throw new IOException("The receiver closed the file transfer.");
 
             switch (FrameProtocol.ReadType(frame))
@@ -507,11 +515,24 @@ internal partial class SyncService
         session.SendJsonAsync(new(PeerProtocol.FileBlobError, id, hash, error),
             AppJsonContext.Default.FileBlobErrorMessage, token);
 
+    private static async Task<byte[]?> ReceiveFrameAsync(SecureSession session, TimeSpan timeout,
+        CancellationToken token)
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
+        cts.CancelAfter(timeout);
+        return await session.ReceiveAsync(cts.Token);
+    }
+
     private async Task ReceiveItemAsync(SecureSession session, ClipboardItemMessage message, CancellationToken token)
     {
         // Two peers can deliver the same item at the same time (a catch-up and a live send). Storing
         // images writes a file, so serialise the whole receive path and check the id under the gate.
-        await _receiveGate.WaitAsync(token);
+        if (!await _receiveGate.WaitAsync(PeerProtocol.ConnectionTimeout, token))
+        {
+            await AcknowledgeAsync(session, message.Id, false, "The receiver is busy.", token);
+            return;
+        }
+
         try
         {
             await ReceiveItemUnlockedAsync(session, message, token);
@@ -600,23 +621,30 @@ internal partial class SyncService
                 return;
             }
 
-            string dataFile;
-            try
+        if (await _store.FindAsync(message.Id) is { } existing)
+        {
+            if (!message.Replay && existing.Kind == "image")
             {
-                if (await _store.FindAsync(message.Id) is not null)
-                {
-                    await AcknowledgeAsync(session, message.Id, true, null, token);
-                    return;
-                }
+                var storedPng = await ClipboardStore.ReadBinaryAsync(existing.DataFile);
+                if (storedPng is not null)
+                    await ApplyRemoteImageAsync(storedPng);
+            }
 
-                dataFile = await ClipboardStore.SaveBinaryAsync(message.Id, png, ".png");
-            }
-            catch (Exception ex)
-            {
-                Log.Warning(ex, "Failed to store a received image");
-                await AcknowledgeAsync(session, message.Id, false, "The image could not be stored.", token);
-                return;
-            }
+            await AcknowledgeAsync(session, message.Id, true, null, token);
+            return;
+        }
+
+        string dataFile;
+        try
+        {
+            dataFile = await ClipboardStore.SaveBinaryAsync(message.Id, png, ".png");
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Failed to store a received image");
+            await AcknowledgeAsync(session, message.Id, false, "The image could not be stored.", token);
+            return;
+        }
 
             record = new()
             {
@@ -639,28 +667,30 @@ internal partial class SyncService
 
         var added = await _store.AddAsync(record);
 
-        // A replay is a deliberate second pass so the receiving clipboard history can record every
-        // item the peer missed; it still applies when this device already stored the item.
-        if (added || message.Replay)
-        {
+        // History catch-up (Replay) must only converge the stored board. Writing old items to the
+        // live clipboard is what let a delayed peer overwrite whatever the user just copied; only a
+        // live item changes the OS clipboard.
+        if (added)
             Log.Information(message.Replay
                 ? "Replayed a clipboard item from {Device}"
                 : "Received a clipboard item from {Device}", record.OriginDeviceName);
 
+        if (!message.Replay)
+        {
             if (record.Kind == "image")
             {
                 var png = await ClipboardStore.ReadBinaryAsync(record.DataFile);
                 if (png is not null)
-                    ApplyRemoteImage(png);
+                    await ApplyRemoteImageAsync(png);
             }
             else
                 ApplyRemoteText(record.Content);
+        }
 
-            if (added)
-            {
-                PublishBoard();
-                _ = RelayAsync(record, session.PeerDeviceId);
-            }
+        if (added)
+        {
+            PublishBoard();
+            _ = RelayAsync(record, session.PeerDeviceId);
         }
 
         await AcknowledgeAsync(session, message.Id, true, null, token);
@@ -701,7 +731,7 @@ internal partial class SyncService
 
         if (await _store.FindAsync(message.Id) is { } existing)
         {
-            if (message.Replay)
+            if (!message.Replay)
                 await ApplyRemoteFilesAsync(existing);
 
             await AcknowledgeAsync(session, message.Id, true, null, token);
@@ -731,7 +761,7 @@ internal partial class SyncService
 
         if (!await _store.AddAsync(placeholder))
         {
-            if (message.Replay && await _store.FindAsync(message.Id) is { } stored)
+            if (!message.Replay && await _store.FindAsync(message.Id) is { } stored)
                 await ApplyRemoteFilesAsync(stored);
 
             await AcknowledgeAsync(session, message.Id, true, null, token);
@@ -781,7 +811,7 @@ internal partial class SyncService
                         new(PeerProtocol.FileBlobRequest, message.Id, entry.Hash, offset,
                             length), AppJsonContext.Default.FileBlobRequestMessage, token);
 
-                    var frame = await session.ReceiveAsync(token)
+                    var frame = await ReceiveFrameAsync(session, PeerProtocol.FileIdleTimeout, token)
                                 ?? throw new PeerSecurityException("The file transfer ended early.");
 
                     switch (FrameProtocol.ReadType(frame))
@@ -831,7 +861,8 @@ internal partial class SyncService
 
             await ClipboardFiles.MaterializeAsync(record, token);
             await _store.CompleteFileAsync(message.Id);
-            await ApplyRemoteFilesAsync(record);
+            if (!message.Replay)
+                await ApplyRemoteFilesAsync(record);
             PublishBoard();
             _ = RelayAsync(record, session.PeerDeviceId);
             await AcknowledgeAsync(session, message.Id, true, null, token);
@@ -854,36 +885,27 @@ internal partial class SyncService
         if (!_settings.Current.SyncEnabled || !_settings.Current.SyncText)
             return;
 
-        _suppressText = text;
-        _suppressAt = Environment.TickCount64;
-
-        if (!_clipboard.WriteText(text))
-            _suppressText = null;
+        _clipboard.WriteText(text);
     }
 
-    private void ApplyRemoteImage(byte[] png)
+    private async Task ApplyRemoteImageAsync(byte[] png)
     {
         if (!_settings.Current.SyncEnabled || !_settings.Current.SyncImages)
             return;
 
-        _lastImageAt = Environment.TickCount64;
-
-        if (_clipboard.WriteImage(png))
-            return;
-
-        // The local image watcher may still hold the clipboard busy for a moment; retry off the
-        // session thread so a received image is not silently left out of the clipboard.
-        _ = Task.Run(async () =>
+        // The receiver is serialised, so retry in place: an older image's delayed retry must not
+        // overwrite a newer item, and the acknowledgement waits until the clipboard is updated.
+        for (var attempt = 0; attempt < 5; attempt++)
         {
-            for (var attempt = 0; attempt < 5; attempt++)
-            {
-                await Task.Delay(300);
-                if (_clipboard.WriteImage(png))
-                    return;
-            }
+            _lastImageAt = Environment.TickCount64;
+            if (_clipboard.WriteImage(png))
+                return;
 
-            Log.Warning("Could not write the received image to the clipboard after retries");
-        });
+            if (attempt < 4)
+                await Task.Delay(300);
+        }
+
+        Log.Warning("Could not write the received image to the clipboard after retries");
     }
 
     private async Task ApplyRemoteFilesAsync(ClipboardRecord record)
@@ -912,7 +934,11 @@ internal partial class SyncService
                 paths.Add(path);
         }
 
-        if (paths.Count > 0 && !_clipboard.WriteFiles(paths))
+        if (paths.Count == 0)
+            return;
+
+        _lastFileAt = Environment.TickCount64;
+        if (!_clipboard.WriteFiles(paths))
             Log.Warning("Could not put the received files back on the clipboard");
     }
 
@@ -950,44 +976,64 @@ internal partial class SyncService
 
     /// <summary>
     ///     Makes every device's board converge: for each peer, every item it has not acknowledged is
-    ///     replayed oldest first, one at a time. The delay between items gives the receiving side's
-    ///     clipboard history a chance to record each one instead of only the last.
+    ///     replayed oldest first. Catch-up only fills the stored history; it never writes the live
+    ///     clipboard. Triggers that arrive during a pass coalesce into one follow-up pass.
     /// </summary>
     private async Task SyncMissingAsync()
     {
-        if (!_syncGate.Wait(0))
+        Interlocked.Exchange(ref _syncRequested, 1);
+        if (Interlocked.CompareExchange(ref _syncRunning, 1, 0) != 0)
             return;
 
         try
         {
-            var peers = _peers.All.Where(peer => _presence.IsOnline(peer.Id)).ToArray();
-            if (peers.Length == 0)
-                return;
-
-            var records = await _store.SnapshotAsync();
-            var limit = Math.Clamp(_settings.Current.HistoryLimit, 10, 5000);
-
-            await Task.WhenAll(peers.Select(peer => ReplayMissingForPeerAsync(peer, records, limit)));
+            while (Interlocked.Exchange(ref _syncRequested, 0) == 1)
+            {
+                try
+                {
+                    await SyncMissingOnceAsync();
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(ex, "Could not synchronise missing clipboard items");
+                }
+            }
         }
         finally
         {
-            _syncGate.Release();
+            Volatile.Write(ref _syncRunning, 0);
+            if (Interlocked.Exchange(ref _syncRequested, 0) == 1)
+                _ = Task.Run(SyncMissingAsync);
         }
+    }
+
+    private async Task SyncMissingOnceAsync()
+    {
+        var peers = _peers.All.Where(peer => _presence.IsOnline(peer.Id)).ToArray();
+        if (peers.Length == 0)
+            return;
+
+        var records = await _store.SnapshotAsync();
+        var limit = Math.Clamp(_settings.Current.HistoryLimit, 10, 5000);
+
+        await Task.WhenAll(peers.Select(peer => ReplayMissingForPeerAsync(peer, records, limit)));
     }
 
     private async Task ReplayMissingForPeerAsync(PairedDevice peer, IReadOnlyList<ClipboardRecord> records, int limit)
     {
         var missing = records
-            .Where(record => record.OriginDeviceId != peer.Id && !record.DeliveredTo.Contains(peer.Id))
+            .Where(record => record.OriginDeviceId != peer.Id &&
+                             !record.DeliveredTo.Contains(peer.Id) &&
+                             !record.PendingFor.Contains(peer.Id))
             .OrderBy(record => record.At)
             .TakeLast(limit);
 
         foreach (var record in missing)
         {
             await _store.MarkPendingAsync(record.Id, peer.Id);
-            await DeliverAsync(record, peer, replay: true);
+            if (!await DeliverAsync(record, peer, replay: true))
+                break;
 
-            // Give the OS clipboard history time to keep each replayed item.
             await Task.Delay(ReplayDelay);
         }
     }
@@ -1050,9 +1096,13 @@ internal partial class SyncService
         if (bytes is null)
             return context.Fail("image.copy.result", "The image is not available.");
 
-        return _clipboard.WriteImage(bytes)
-            ? context.Reply("image.copy.result", new OkPayload())
-            : context.Fail("image.copy.result", "The clipboard is busy.");
+        if (_clipboard.WriteImage(bytes))
+        {
+            _lastImageAt = Environment.TickCount64;
+            return context.Reply("image.copy.result", new OkPayload());
+        }
+
+        return context.Fail("image.copy.result", "The clipboard is busy.");
     }
 
     private async Task<ClipboardRecord?> FindImageAsync(NativeContext context)
@@ -1109,9 +1159,11 @@ internal partial class SyncService
                 paths.Add(path);
         }
 
-        return paths.Count > 0 && _clipboard.WriteFiles(paths)
-            ? context.Reply("file.copy.result", new OkPayload())
-            : context.Fail("file.copy.result", "The clipboard is busy.");
+        if (paths.Count == 0 || !_clipboard.WriteFiles(paths))
+            return context.Fail("file.copy.result", "The clipboard is busy.");
+
+        _lastFileAt = Environment.TickCount64;
+        return context.Reply("file.copy.result", new OkPayload());
     }
 
     private async Task<NativeResponse?> RemoveDeviceAsync(NativeContext context)

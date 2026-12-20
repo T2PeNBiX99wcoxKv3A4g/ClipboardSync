@@ -33,13 +33,16 @@ internal static class PeerClient
                 NoDelay = true
             };
 
+            using var attempt = CancellationTokenSource.CreateLinkedTokenSource(token);
+            attempt.CancelAfter(PeerProtocol.ConnectionTimeout);
+
             try
             {
-                await client.ConnectAsync(address, peer.Port, token);
-                return await PeerHandshake.ConnectAsync(client.GetStream(), DeviceIdentity.Instance, peer, token,
-                    client);
+                await client.ConnectAsync(address, peer.Port, attempt.Token);
+                return await PeerHandshake.ConnectAsync(client.GetStream(), DeviceIdentity.Instance, peer,
+                    attempt.Token, client);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
                 client.Dispose();
                 throw;

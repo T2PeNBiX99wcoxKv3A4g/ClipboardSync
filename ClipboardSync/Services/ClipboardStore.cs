@@ -96,6 +96,16 @@ internal partial class ClipboardStore
             _ready.TrySetResult();
         }
 
+        // Normalise interrupted or contradictory delivery state before anything reads the board.
+        try
+        {
+            await NormalizeDeliveriesAsync();
+        }
+        catch (Exception ex)
+        {
+            Constants.Logger.Warning(ex, "Failed to normalize clipboard delivery state");
+        }
+
         // A cleanup that fails leaves files behind but the store itself usable, so it must not stop
         // the services from starting.
         try
@@ -432,7 +442,7 @@ internal partial class ClipboardStore
 
                 case DeliveryState.Failed:
                     record.PendingFor.RemoveAll(peer => peer == peerId);
-                    if (!record.FailedFor.Contains(peerId))
+                    if (!record.DeliveredTo.Contains(peerId) && !record.FailedFor.Contains(peerId))
                         record.FailedFor.Add(peerId);
                     break;
             }
@@ -522,6 +532,53 @@ internal partial class ClipboardStore
         {
             Constants.Logger.Warning(ex, "Failed to migrate history.json");
         }
+    }
+
+    /// <summary>
+    ///     Heals rows written by older builds: a delivered peer never also stays pending or failed,
+    ///     and an in-flight pending marker left by a dead process becomes retryable again.
+    /// </summary>
+    private async Task NormalizeDeliveriesAsync()
+    {
+        var result = await _database.WriteAsync(async (connection, transaction, token) =>
+        {
+            var records = new List<ClipboardRecord>();
+
+            await using (var select = connection.CreateCommand())
+            {
+                select.Transaction = transaction;
+                select.CommandText = $"SELECT {SelectColumns} FROM Items";
+
+                await using var reader = await select.ExecuteReaderAsync(token);
+                while (await reader.ReadAsync(token))
+                    records.Add(ReadRecord(reader));
+            }
+
+            foreach (var record in records)
+            {
+                var changed = false;
+
+                foreach (var peer in record.DeliveredTo)
+                {
+                    changed |= record.PendingFor.RemoveAll(id => id == peer) > 0;
+                    changed |= record.FailedFor.RemoveAll(id => id == peer) > 0;
+                }
+
+                if (record.PendingFor.Count > 0)
+                {
+                    foreach (var peer in record.PendingFor)
+                        if (!record.DeliveredTo.Contains(peer) && !record.FailedFor.Contains(peer))
+                            record.FailedFor.Add(peer);
+
+                    record.PendingFor.Clear();
+                    changed = true;
+                }
+
+                if (changed)
+                    await UpdateAsync(connection, transaction, record, token);
+            }
+        });
+        result.GetOrThrow();
     }
 
     private async Task CleanupAsync()
