@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.18.10](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.18.9..v0.18.10) - 2026-12-20
+
+### 🐛 Bug Fixes
+
+- *(sync)* Stop replay echoes and recover stuck deliveries - ([addd180](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/addd1809587a15297e3ab83a7e10eff5f06db5ad))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([17897ab](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/17897ab0866c20401898b8438455de1b694cacd5))
+
+
 ## [0.18.9](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.18.8..v0.18.9) - 2026-12-19
 
 ### 🐛 Bug Fixes
