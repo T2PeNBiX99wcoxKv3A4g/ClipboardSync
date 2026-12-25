@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.18.11](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.18.10..v0.18.11) - 2026-12-25
+
+### 🚜 Refactor
+
+- *(data)* Serve release routes in process without Kestrel - ([5bacab5](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/5bacab55315b00cb93708fef2a89d7a9e6913d28))
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([24e2821](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/24e28210534660d8c3ef85309e795f8a8b28e5ba))
+
+
 ## [0.18.10](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.18.9..v0.18.10) - 2026-12-20
 
 ### 🐛 Bug Fixes
