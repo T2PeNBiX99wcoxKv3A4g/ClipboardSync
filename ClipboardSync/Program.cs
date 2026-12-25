@@ -85,8 +85,9 @@ internal static class Program
                 WebViewCache.Prepare(Constants.DataDirectory, AppBuild.Token);
             PrewarmBrowser();
 
-            // One origin for the page, its assets, its calls and its data: the shared static server
-            // owns the data routes, and the scheme forwards /data to it.
+            // One origin for the page, its assets, its calls and its data: the release scheme handler
+            // executes the data routes in this process; a debug build keeps the loopback server for
+            // Vite's proxy.
             using var dataServer = StartDataServer();
 #if DEBUG
             // A Debug build always talks to the Vite dev server, which is where hot reload lives. The
@@ -169,7 +170,7 @@ internal static class Program
         }
     }
 
-    /// <summary>Starts the shared static server that answers the data routes.</summary>
+    /// <summary>Starts the data routes: in process for a release, on loopback for the Vite dev proxy.</summary>
     private static StaticServer StartDataServer()
     {
 #if DEBUG
@@ -185,13 +186,14 @@ internal static class Program
             port: 3301,
             relativeDataUrl: true);
 #else
-        var server = StaticServer.Start(
+        // The release page is on the app's own scheme, so the scheme handler answers the data
+        // routes straight from this process; there is no Kestrel listener, socket or port.
+        var server = StaticServer.StartInProcess(
             Constants.DataDirectory,
             typeof(Program).Assembly,
             "Resources/wwwroot",
             DataRoutes.Map,
-            scheme: WindowManager.AppScheme,
-            useUnixSocket: true);
+            scheme: WindowManager.AppScheme);
 #endif
         DataPlane.BaseUrl = server.DataUrl;
         Log.Information("Data routes at {Url}", server.DataUrl);

@@ -51,8 +51,9 @@ internal partial class WindowManager
     private WindowManager() => WebViewEvents.Ready += HideWhenRendered;
 
     /// <summary>
-    ///     The local data plane the scheme forwards <c>/data</c> requests to. Set before any window
-    ///     is created.
+    ///     The local data plane the scheme answers <c>/data</c> requests from. In a release build it
+    ///     runs in process; in a debug build it is the loopback server Vite proxies to. Set before any
+    ///     window is created.
     /// </summary>
     public StaticServer? DataServer { get; set; }
 
