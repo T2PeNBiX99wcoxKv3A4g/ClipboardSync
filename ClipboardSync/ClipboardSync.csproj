@@ -97,7 +97,7 @@
     </Target>
 
     <ItemGroup>
-        <PackageReference Include="Photino.NET.Utils" Version="0.55.4" GeneratePathProperty="true" />
+        <PackageReference Include="Photino.NET.Utils" Version="0.56.0" GeneratePathProperty="true" />
         <!-- The generator in Photino.NET.Utils 0.55.x is built against Roslyn 5.13; the SDK's own
              compiler is 5.12, which would skip the analyzer and its generated singleton members. -->
         <PackageReference Include="Microsoft.Net.Compilers.Toolset" Version="5.13.0" PrivateAssets="all" />
