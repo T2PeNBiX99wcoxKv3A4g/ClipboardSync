@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.12](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.18.11..v0.18.12) - 2026-12-26
+
+### Action
+
+- Update version and update `CHANGELOG.md` - ([f4e8867](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/commit/f4e8867fa7175e13530eae53a56c67998034f96e))
+
+
 ## [0.18.11](https://github.com/T2PeNBiX99wcoxKv3A4g/ClipboardSync/compare/v0.18.10..v0.18.11) - 2026-12-25
 
 ### 🚜 Refactor
